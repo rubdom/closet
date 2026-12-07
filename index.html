@@ -102,6 +102,11 @@ h2.sec .n{font-family:var(--sans);font-size:13px;color:var(--muted);font-weight:
 input[type=range]{width:100%;accent-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(var(--tab-h) + var(--sb) + 20px);transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:100000;pointer-events:none;max-width:86vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.sheet-bar{position:sticky;top:-8px;z-index:4;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:-8px -18px 6px;padding:10px 14px 8px;background:var(--bg);border-radius:20px 20px 0 0}
+.sheet-bar .grab{margin:0}
+.sheet-x.light{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.sheet-x{justify-self:start;height:36px;padding:0 16px;border-radius:18px;background:var(--ink);color:#fff;font-weight:600;font-size:15px}
+.swipe-hint{position:fixed;left:0;top:50%;width:6px;height:60px;margin-top:-30px;border-radius:0 6px 6px 0;background:var(--accent);opacity:0;transition:opacity .15s;z-index:200000;pointer-events:none}
 .banner{background:#fff4d6;border:1px solid #ecd9a0;color:#6b5414;border-radius:12px;padding:10px 12px;font-size:13.5px;margin:4px 0 10px;line-height:1.4}
 /* outfit maker */
 #maker{position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;flex-direction:column}
@@ -362,13 +367,21 @@ function outfitWears(id) { const t = todayStr(); let n = 0; for (const d of S.da
 
 /* ============ sheets ============ */
 let zTop = 100;
-function openSheet(html, { onMount, full, onClose } = {}) {
+function openSheet(html, { onMount, full, onClose, closeLabel = 'Done' } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap'; wrap.style.zIndex = ++zTop;
-  wrap.innerHTML = `<div class="sheet-bg"></div><div class="sheet ${full ? 'full' : ''}"><div class="grab"></div>${html}</div>`;
+  wrap.innerHTML = `<div class="sheet-bg"></div><div class="sheet ${full ? 'full' : ''}">${closeLabel ? `<div class="sheet-bar"><button class="sheet-x ${closeLabel === 'Done' ? '' : 'light'}">${esc(closeLabel)}</button><div class="grab"></div><span class="sheet-bar-r"></span></div>` : '<div class="grab"></div>'}${html}</div>`;
   document.body.appendChild(wrap);
-  const api = { el: wrap.querySelector('.sheet'), wrap, close: () => { if (api.closed) return; api.closed = true; wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 260); onClose && onClose(); } };
+  const sheet = wrap.querySelector('.sheet');
+  const api = { el: sheet, wrap, close: () => { if (api.closed) return; api.closed = true; wrap.classList.remove('open'); setTimeout(() => wrap.remove(), 260); onClose && onClose(); } };
+  wrap._close = api.close;
   wrap.querySelector('.sheet-bg').addEventListener('click', api.close);
+  const x = wrap.querySelector('.sheet-x'); if (x) x.onclick = api.close;
+  // swipe down to dismiss (when scrolled to the top)
+  let sy = null, dy = 0;
+  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest('input,textarea,select,.preview,.chips,.thumbs,.mini,.sugg-items')) { sy = e.touches[0].clientY; dy = 0; } else sy = null; }, { passive: true });
+  sheet.addEventListener('touchmove', e => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (dy > 0 && sheet.scrollTop <= 0) { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; } }, { passive: true });
+  sheet.addEventListener('touchend', () => { if (sy == null) return; sy = null; sheet.style.transition = ''; if (dy > 110) { sheet.style.transform = 'translateY(100%)'; api.close(); } else sheet.style.transform = ''; dy = 0; });
   requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('open')));
   onMount && onMount(api);
   hydrate(wrap);
@@ -381,7 +394,7 @@ function confirmSheet(msg, ok = 'OK', danger = false) {
       onMount(api) {
         $('[data-no]', api.el).onclick = () => { answered = true; res(false); api.close(); };
         $('[data-yes]', api.el).onclick = () => { answered = true; res(true); api.close(); };
-      }, onClose() { if (!answered) res(false); }
+      }, onClose() { if (!answered) res(false); }, closeLabel: null
     });
   });
 }
@@ -651,7 +664,7 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
     ${item ? '' : `<div id="edAi" class="aibar" ${aiOn ? '' : 'hidden'}></div>
     <div class="field" style="margin-top:12px"><span>Section</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="edCats">${S.cats.map(c => `<button class="chip" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
     <details id="edMore" style="margin-bottom:12px"><summary class="muted" style="padding:6px 0;font-size:15px">Details</summary><div id="edFields" style="margin-top:8px"></div></details>`}
-    <div class="row" style="margin-top:8px">${!item && total > 1 ? '<button class="btn" id="edSkip">Skip</button>' : ''}<button class="btn primary" id="edSave" style="flex:1">Save</button></div>`, { full: true, onClose: () => { if (!item && saved) { toast(`Added ${saved} item${saved > 1 ? 's' : ''}`); render(); } } });
+    <div class="row" style="margin-top:8px">${!item && total > 1 ? '<button class="btn" id="edSkip">Skip</button>' : ''}<button class="btn primary" id="edSave" style="flex:1">Save</button></div>`, { full: true, closeLabel: 'Close', onClose: () => { if (!item && saved) { toast(`Added ${saved} item${saved > 1 ? 's' : ''}`); render(); } } });
   const el = api.el;
   const paintCats = () => $$('#edCats [data-c]', el).forEach(b => b.classList.toggle('on', b.dataset.c === cat));
   $$('#edCats [data-c]', el).forEach(b => b.onclick = () => { cat = b.dataset.c; paintCats(); });
@@ -748,6 +761,7 @@ function openItemSheet(id) {
     <label class="field"><span>Notes</span><textarea id="iNotes">${esc(it.notes)}</textarea></label>
     ${inOutfits.length ? `<div class="field"><span>In ${inOutfits.length} outfit${inOutfits.length > 1 ? 's' : ''}</span><div class="mini">${inOutfits.map(o => `<button class="thumb" data-o="${o.id}"><img data-img="${o.thumbId}" alt=""></button>`).join('')}</div></div>` : ''}
     <div class="row" style="margin-top:6px"><button class="btn" id="iPhoto" style="flex:1">Edit photo</button><button class="btn" id="iStyle" style="flex:1">Style it</button></div>
+    <button class="btn block" id="iTry" style="margin-top:10px">✨ See it on me</button>
     ${AI.ready() ? '<button class="btn block" id="iAsk" style="margin-top:10px">✨ Ask the stylist how to wear it</button>' : ''}
     <button class="btn danger block" id="iDel" style="margin-top:10px">Delete item</button>`, {
     onMount(api) {
@@ -763,6 +777,7 @@ function openItemSheet(id) {
       $$('[data-o]', el).forEach(b => b.onclick = () => openOutfitSheet(b.dataset.o));
       $('#iPhoto', el).onclick = async () => { api.close(); const rec = await Store.get('images', it.imgId); openEditor([new Blob([rec.buf], { type: rec.type })], { item: it }); };
       $('#iStyle', el).onclick = () => { api.close(); openMaker({ startWith: [it.id] }); };
+      $('#iTry', el).onclick = () => { api.close(); openTryOn({ itemIds: [it.id], title: it.name || 'See it on me' }); };
       $('#iAsk', el) && ($('#iAsk', el).onclick = () => { api.close(); askStylist(`Give me 2–3 outfit ideas built around my ${it.name || catName(it.cat).toLowerCase()}.`, [it.id]); });
       $('#iGuess', el) && ($('#iGuess', el).onclick = async () => {
         $('#iAi', el).innerHTML = '<span class="spin"></span> Taking a look…';
@@ -1028,7 +1043,7 @@ function openOutfitPicker(cb) {
 }
 function openItemPicker(selected, cb, title = 'What did you wear?') {
   let cat = 'all';
-  const api = openSheet(`<div class="sheet-head"><h3>${esc(title)}</h3><button class="hbtn primary" data-done>Done</button></div><div id="ipF"></div><div class="chips" id="ipCats"></div><div class="grid" id="ipGrid"></div>`, { full: true });
+  const api = openSheet(`<div class="sheet-head"><h3>${esc(title)}</h3><button class="hbtn primary" data-done>Done</button></div><div id="ipF"></div><div class="chips" id="ipCats"></div><div class="grid" id="ipGrid"></div>`, { full: true, closeLabel: 'Cancel' });
   const el = api.el;
   const pf = newFilter();
   const pickPool = () => S.items.filter(i => i.status !== 'archived');
@@ -1080,7 +1095,7 @@ function renderCalendar() {
   $$('#main [data-day]').forEach(b => b.onclick = () => openDaySheet(b.dataset.day));
   // swipe months
   let sx = null; const mn = $('#main');
-  mn.ontouchstart = e => { sx = e.touches[0].clientX; };
+  mn.ontouchstart = e => { sx = e.touches[0].clientX < 28 ? null : e.touches[0].clientX; };
   mn.ontouchend = e => { if (sx == null || S.tab !== 'calendar') return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) { S.calMonth = new Date(y, mo + (dx < 0 ? 1 : -1), 1); render(); } };
 }
 
@@ -1196,6 +1211,7 @@ async function renderSettings() {
 }
 function nameSheet(title, val, cb) {
   openSheet(`<h3>${esc(title)}</h3><label class="field"><input id="nmIn" value="${esc(val)}" placeholder="e.g. Cardigans"></label><button class="btn primary block" id="nmOk">Save</button>`, {
+    closeLabel: 'Cancel',
     onMount(api) { const i = $('#nmIn', api.el); setTimeout(() => i.focus(), 300); const ok = () => { const v = i.value.trim(); if (!v) return; api.close(); cb(v); }; $('#nmOk', api.el).onclick = ok; i.onkeydown = e => { if (e.key === 'Enter') ok(); }; }
   });
 }
@@ -1522,6 +1538,7 @@ function newCollectionSheet(existing) {
     <label class="field"><span>Name</span><input id="cName" value="${esc(existing?.name || '')}" placeholder="e.g. Napa weekend"></label>
     <div class="two-col" id="cDates"><label class="field"><span>From</span><input type="date" id="cStart" value="${existing?.start || ''}"></label><label class="field"><span>To</span><input type="date" id="cEnd" value="${existing?.end || ''}"></label></div>
     <button class="btn primary block" id="cSave">${existing ? 'Save' : 'Create'}</button>`, {
+    closeLabel: 'Cancel',
     onMount(api) {
       const el = api.el;
       const paint = () => { $$('[data-ty]', el).forEach(b => b.classList.toggle('on', b.dataset.ty === type)); $('#cDates', el).hidden = type !== 'trip'; };
@@ -1631,6 +1648,7 @@ function wishSheet(w) {
     <label class="field"><span>Notes</span><textarea id="wNotes">${esc(w.notes)}</textarea></label>
     <button class="btn primary block" id="wSave">Save</button>
     ${isNew ? '' : `${AI.ready() ? '<button class="btn block" id="wAsk" style="margin-top:10px">✨ Would it work with her closet?</button>' : ''}<button class="btn accent block" id="wGot" style="margin-top:10px">Bought it! Move to closet</button><button class="btn danger block" id="wDel" style="margin-top:10px">Remove</button>`}`, {
+    closeLabel: 'Cancel',
     onMount(api) {
       const el = api.el;
       const collect = async () => {
@@ -1691,7 +1709,7 @@ function wireFilterBar(root, st, pool, onChange) {
 }
 function openFilterSheet(st, pool, done) {
   const draft = {}; FACETS.forEach(([k]) => draft[k] = new Set(st.f[k] || []));
-  const api = openSheet(`<div class="sheet-head"><h3>Filters</h3><button class="linkbtn" data-clr>Clear all</button></div><div id="fsBody"></div><button class="btn primary block" id="fsGo" style="position:sticky;bottom:0;margin-top:10px"></button>`, { full: true });
+  const api = openSheet(`<div class="sheet-head"><h3>Filters</h3><button class="linkbtn" data-clr>Clear all</button></div><div id="fsBody"></div><button class="btn primary block" id="fsGo" style="position:sticky;bottom:0;margin-top:10px"></button>`, { full: true, closeLabel: 'Cancel' });
   const el = api.el;
   const paint = () => {
     const test = { q: st.q, f: draft };
@@ -1932,6 +1950,25 @@ function wireTryOnSettings() {
   $('#setAddMe').onclick = async () => { if (await addMePhoto()) { render(); setTimeout(() => $('#tryonSection')?.scrollIntoView(), 50); } };
   $$('[data-rmme]').forEach(b => b.onclick = async () => { if (!await confirmSheet('Remove this photo?', 'Remove', true)) return; S.me = S.me.filter(x => x !== b.dataset.rmme); await saveMe(); if (!S.tryons.some(v => v.meId === b.dataset.rmme)) await deleteImage(b.dataset.rmme); render(); });
 }
+
+/* ============ swipe from the left edge to go back ============ */
+function goBack() {
+  const open = $$('.sheet-wrap.open').filter(w => w._close).sort((a, b) => +b.style.zIndex - +a.style.zIndex);
+  const maker = $('#maker');
+  if (open.length && (!maker || +open[0].style.zIndex > +maker.style.zIndex)) { open[0]._close(); return true; }
+  if (maker) { $('[data-x]', maker)?.click(); return true; }
+  const back = $('#hdrBack'); if (back) { back.click(); return true; }
+  return false;
+}
+(() => {
+  let sx = null, sy = 0, hint = document.createElement('div'); hint.className = 'swipe-hint'; document.body.appendChild(hint);
+  document.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1 && t.clientX < 28) { sx = t.clientX; sy = t.clientY; } else sx = null; }, { passive: true, capture: true });
+  document.addEventListener('touchmove', e => { if (sx == null) return; const dx = e.touches[0].clientX - sx; hint.style.opacity = dx > 30 ? Math.min(1, dx / 90) : 0; }, { passive: true, capture: true });
+  document.addEventListener('touchend', e => {
+    if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy); sx = null; hint.style.opacity = 0;
+    if (dx > 80 && dy < 70) goBack();
+  }, { capture: true });
+})();
 
 /* ============ boot ============ */
 (async () => {
