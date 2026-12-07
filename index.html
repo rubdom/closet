@@ -466,10 +466,14 @@ function confirmSheet(msg, ok = 'OK', danger = false) {
 }
 function filePicker({ multiple = false, capture = null } = {}) {
   return new Promise(res => {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    $$('input.picker').forEach(x => x.remove());   // never let an old, cancelled picker deliver a stale photo
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'picker';
     if (multiple) inp.multiple = true; if (capture) inp.setAttribute('capture', capture);
-    inp.style.display = 'none'; document.body.appendChild(inp);
-    inp.onchange = () => { res([...inp.files]); inp.remove(); };
+    inp.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(inp);
+    let done = false;
+    const finish = files => { if (done) return; done = true; res(files); setTimeout(() => inp.remove(), 0); };
+    inp.addEventListener('change', () => finish([...inp.files]));
+    inp.addEventListener('cancel', () => finish([]));
     inp.click();
   });
 }
@@ -722,7 +726,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
   let saved = 0, guess = null, loadToken = 0, edTag = null, extras = [];
   const total = sources.length;
   const aiOn = AI.ready() && !item;
-  const api = openSheet(`<div class="sheet-head"><h3>${item ? 'Edit photo' : 'New item'}</h3><span class="muted small" id="edCount"></span></div>
+  const api = openSheet(`<div class="sheet-head"><h3>${item ? 'Edit photo' : 'New item'}</h3><span class="muted small" id="edCount"></span>${item ? '' : '<button class="linkbtn" id="edSwap">Wrong photo?</button>'}</div>
     <div class="preview checker" id="edPrev"><div class="busy">Loading…</div></div>
     <div class="row" style="margin:12px 0 4px"><button class="btn" id="edBg" style="flex:1">Remove background</button><button class="btn" id="edUndo" hidden>Original</button></div>
     ${TryOn.ready() ? '<button class="btn block" id="edClean" style="margin-top:8px">✨ Just the clothing (for photos of someone wearing it)</button>' : ''}
@@ -780,6 +784,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
     $('#edUndo', el).hidden = false; $('#edTolWrap', el).hidden = false; $('#edBg', el).textContent = 'Try again';
   }
   $('#edBg', el).onclick = runBg;
+  $('#edSwap', el) && ($('#edSwap', el).onclick = () => filePicker().then(f => { if (!f.length) return; sources[idx] = f[0]; const t = guess; load(); }));
   function paintExtras() { const b = $('#edExtras', el); if (!b) return; b.innerHTML = extras.map(id => `<span class="thumb"><img data-img="${id}" alt=""><button class="x" data-rmx="${id}">×</button></span>`).join(''); hydrate(b); $$('[data-rmx]', b).forEach(x => x.onclick = async () => { extras = extras.filter(i => i !== x.dataset.rmx); await deleteImage(x.dataset.rmx); paintExtras(); }); }
   $('#edAddPh', el) && ($('#edAddPh', el).onclick = () => filePicker({ multiple: true }).then(async files => { for (const f of files) { const c = await blobToCanvas(f, 1200); extras.push(await saveImage(await finalBlob(c))); } paintExtras(); }));
   $('#edFind', el) && ($('#edFind', el).onclick = () => {
