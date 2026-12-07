@@ -267,6 +267,13 @@ img.big-img,img.selfie,.vresult img,img.tagthumb{cursor:zoom-in}
 .nameinput{flex:1;min-width:0;font:inherit;font-family:var(--serif);font-size:20px;font-weight:600;border:0;border-bottom:1.5px dashed var(--line);background:transparent;padding:4px 0;color:var(--ink)}
 .nameinput:focus{outline:none;border-bottom-color:var(--accent)}
 #vDate{opacity:0;height:1px;position:absolute}
+.pdgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.pdgrid .dow{font-size:11px;color:var(--muted);text-align:center;font-weight:600;padding:4px 0}
+.pdday{aspect-ratio:1;border-radius:50%;font-size:16px;font-weight:500;background:var(--card);border:1px solid var(--line);position:relative}
+.pdday:disabled{opacity:.3;background:transparent;border-color:transparent}
+.pdday.today{border:2px solid var(--accent)}
+.pdday.has::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:3px;background:var(--accent)}
+.pdday:active{background:var(--ink);color:#fff}
 </style>
 </head>
 <body>
@@ -912,7 +919,6 @@ function openOutfitSheet(id) {
     ${(() => { const v = S.tryons.filter(x => x.outfitId === id); return v.length ? `<div class="field"><span>✨ Virtual selfies</span><div class="mini">${v.map(x => `<button class="thumb" data-vs="${x.id}" style="width:72px;height:90px"><img data-img="${x.imgId}" alt="" style="width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:10px"></button>`).join('')}</div></div>` : ''; })()}
     <div class="row" style="margin-bottom:10px"><button class="btn" id="oTry" style="flex:1">✨ See it on me</button><button class="btn" id="oCrit" style="flex:1">💬 Stylist’s take</button></div>
     <div class="row"><button class="btn accent" id="oWear" style="flex:1">Wearing it today</button><button class="btn" id="oPlan" style="flex:1">Plan a day</button></div>
-    <input type="date" id="oDate" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px">
     <div class="row" style="margin-top:10px"><button class="btn" id="oEdit" style="flex:1">Edit</button><button class="btn" id="oDup" style="flex:1">Duplicate</button></div>
     <button class="btn danger block" id="oDel" style="margin-top:10px">Delete outfit</button>`, {
     onMount(api) {
@@ -922,13 +928,7 @@ function openOutfitSheet(id) {
       $('#oTry', el).onclick = () => { api.close(); openTryOn({ itemIds: o.items.map(x => x.itemId).filter(itemById), outfitId: id }); };
       $$('[data-vs]', el).forEach(b => b.onclick = () => openVirtualSheet(b.dataset.vs));
       $('#oWear', el).onclick = async () => { const d = getDay(t); d.outfitId = id; await saveDay(d); api.close(); toast('Logged for today'); render(); };
-      const dateInp = $('#oDate', el);
-      $('#oPlan', el).onclick = () => {
-        dateInp.value = t;
-        if (dateInp.showPicker) { try { dateInp.showPicker(); return; } catch (e) { } }
-        dateInp.style.cssText = 'display:block;width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line)'; dateInp.focus();
-      };
-      dateInp.onchange = async () => { if (!dateInp.value) return; const d = getDay(dateInp.value); d.outfitId = id; await saveDay(d); api.close(); toast('Planned for ' + fmtDate(dateInp.value)); render(); };
+      $('#oPlan', el).onclick = async () => { const dt = await pickDate('Plan it for…'); if (!dt) return; const d = getDay(dt); d.outfitId = id; await saveDay(d); api.close(); toast('Planned for ' + fmtDate(dt)); render(); };
       $('#oEdit', el).onclick = () => { api.close(); openMaker({ outfit: o }); };
       $('#oDup', el).onclick = async () => { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.created = Date.now(); c.name = (o.name || 'Outfit') + ' copy'; c.thumbId = null; await renderOutfitThumb(c); await saveOutfit(c); api.close(); openMaker({ outfit: c }); };
       $('#oDel', el).onclick = async () => {
@@ -1559,12 +1559,12 @@ function wireChat() {
   $$('[data-ssave]').forEach(b => b.onclick = async () => { b.disabled = true; await ensureSaved(get(b.dataset.ssave)); toast('Saved to Outfits'); render(); });
   $$('[data-swear]').forEach(b => b.onclick = () => {
     const o = get(b.dataset.swear);
-    openSheet(`<h3>When will you wear “${esc(o.name)}”?</h3><button class="opt" data-w="today">Today</button><button class="opt" data-w="tmrw">Tomorrow</button><label class="field"><span>Another day</span><input type="date" id="wDate"></label>`, {
+    openSheet(`<h3>When will you wear “${esc(o.name)}”?</h3><button class="opt" data-w="today">Today</button><button class="opt" data-w="tmrw">Tomorrow</button><button class="opt" data-w="pick">Another day…</button>`, {
       onMount(api) {
         const set = async date => { const saved = await ensureSaved(o); const d = getDay(date); d.outfitId = saved.id; await saveDay(d); api.close(); toast((date === todayStr() ? 'Logged for today' : 'Planned for ' + fmtDate(date))); render(); };
         $('[data-w=today]', api.el).onclick = () => set(todayStr());
         $('[data-w=tmrw]', api.el).onclick = () => set(ymd(new Date(Date.now() + 864e5)));
-        $('#wDate', api.el).onchange = e => e.target.value && set(e.target.value);
+        $('[data-w=pick]', api.el).onclick = async () => { const d = await pickDate('Wear it on…'); if (d) set(d); };
       }
     });
   });
@@ -2032,7 +2032,6 @@ function openVirtualSheet(vid) {
     <div class="mini" style="margin-bottom:12px">${v.itemIds.map(itemById).filter(Boolean).map(i => `<button class="thumb" data-i="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>
     <button class="btn block" id="vCrit" style="margin-bottom:10px">💬 What does the stylist think?</button>
     <div class="row"><button class="btn accent" id="vWear" style="flex:1">Wear today</button><button class="btn" id="vPlan" style="flex:1">Wear another day</button></div>
-    <input type="date" id="vDate" style="display:none">
     <button class="btn block" id="vRedo" style="margin-top:10px">Make another</button>
     <button class="btn danger block" id="vDel" style="margin-top:10px">Delete</button>`, {
     onMount(api) {
@@ -2047,9 +2046,7 @@ function openVirtualSheet(vid) {
         await saveDay(d); api.close(); toast(date === todayStr() ? 'Logged for today' : 'Planned for ' + fmtDate(date)); render();
       };
       $('#vWear', el).onclick = e => busy(e.currentTarget, 'Saving…', () => logOn(todayStr()));
-      const di = $('#vDate', el);
-      $('#vPlan', el).onclick = () => { di.value = ymd(new Date(Date.now() + 864e5)); di.min = todayStr(); if (di.showPicker) { try { di.style.display = 'block'; di.showPicker(); return; } catch (e) { } } di.style.cssText = 'display:block;opacity:1;position:static;height:auto;width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line)'; di.focus(); };
-      di.onchange = () => di.value && logOn(di.value);
+      $('#vPlan', el).onclick = async () => { const d = await pickDate('Wear it on…'); if (d) logOn(d); };
       $('#vName', el).onchange = async e => { v.name = e.target.value.trim(); await Store.put('tryons', v); const oo = v.outfitId && outfitById(v.outfitId); if (oo && v.name) { oo.name = v.name; await saveOutfit(oo); } toast('Renamed'); };
       $('#vDel', el).onclick = async () => {
         if (!await confirmSheet('Delete this virtual selfie?', 'Delete', true)) return;
@@ -2087,7 +2084,7 @@ function renderVirtualGallery() {
     <div class="vresult"><img id="vsRes" alt="Virtual selfie"><span class="vtag">✨ Virtual selfie · AI preview</span></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="vsAgain" style="flex:1">Try again</button><button class="btn primary" id="vsSave" style="flex:1">Save</button></div>
     <div class="row" style="margin-top:8px"><button class="btn accent" id="vsWear" style="flex:1">Save + ${v.date && v.date !== todayStr() ? 'plan for ' + fmtDate(v.date, { month: 'short', day: 'numeric' }) : 'wear today'}</button><button class="btn" id="vsPlan" style="flex:1">Save + another day</button></div>
-    <input type="date" id="vsDate" style="opacity:0;height:1px;position:absolute">
+
     <button class="linkbtn" id="vsBack" style="margin-top:8px">‹ Change the outfit</button>` : `
     <div class="vsec"><div class="row"><b style="flex:1">1. Your photo</b></div>
       <div class="mini" style="margin-top:8px">${S.me.map(id => `<span class="mewrap"><button class="thumb mephoto ${id === v.meId ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button><button class="mex" data-rmme="${id}" aria-label="Delete photo">×</button></span>`).join('')}
@@ -2118,9 +2115,8 @@ function renderVirtualGallery() {
       await saveDay(d); toast(date === todayStr() ? 'Saved and logged for today' : 'Saved and planned for ' + fmtDate(date)); render();
     };
     $('#vsWear').onclick = e => busy(e.currentTarget, 'Saving…', () => wearOn(null));
-    const sd = $('#vsDate');
-    $('#vsPlan').onclick = () => { sd.value = ymd(new Date(Date.now() + 864e5)); sd.min = todayStr(); try { if (sd.showPicker) return sd.showPicker(); } catch (e) { } sd.style.cssText = 'display:block;width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line)'; sd.focus(); };
-    sd.onchange = () => sd.value && busy($('#vsPlan'), 'Saving…', () => wearOn(sd.value));
+    $('#vsPlan').onclick = async () => { const d = await pickDate('Wear it on…'); if (d) busy($('#vsPlan'), 'Saving…', () => wearOn(d)); };
+
     $('#vsAgain').onclick = () => { v.result = null; runVS(); };
     $('#vsBack').onclick = () => { v.result = null; render(); };
     return;
@@ -2547,6 +2543,33 @@ function showSuggest(inp) {
 document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[data-sug]')) showSuggest(e.target); });
 document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[data-sug]')) showSuggest(e.target); });
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input[data-sug]')) { const box = e.target.parentElement.querySelector('.sugbox'); setTimeout(() => box?.remove(), 120); } });
+
+/* ============ day picker: built in, so it works the same on every phone ============ */
+function pickDate(title = 'Pick a day') {
+  return new Promise(res => {
+    let done = false, m = new Date(); m = new Date(m.getFullYear(), m.getMonth(), 1);
+    const t = todayStr(), add = n => ymd(new Date(Date.now() + n * 864e5));
+    const now = new Date(), dow = now.getDay();
+    const quick = [['Tomorrow', add(1)], ['This Saturday', add(((6 - dow + 7) % 7) || 7)], ['This Sunday', add(((7 - dow) % 7) || 7)], ['Next Monday', add(((8 - dow) % 7) || 7)]];
+    const api = openSheet(`<h3>${esc(title)}</h3><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0 0 12px;padding:0">${quick.map(([l, d]) => `<button class="chip" data-pd="${d}">${l} <span class="n">${fmtDate(d, { month: 'short', day: 'numeric' })}</span></button>`).join('')}</div><div id="pdCal"></div>`, {
+      closeLabel: 'Cancel', onClose: () => { if (!done) res(null); }
+    });
+    const el = api.el;
+    const pick = d => { done = true; api.close(); res(d); };
+    const paint = () => {
+      const y = m.getFullYear(), mo = m.getMonth(), first = new Date(y, mo, 1).getDay(), n = new Date(y, mo + 1, 0).getDate();
+      let cells = ''; for (let i = 0; i < first; i++) cells += '<span></span>';
+      for (let d = 1; d <= n; d++) { const s = ymd(new Date(y, mo, d)), past = s < t, has = S.days.get(s); cells += `<button class="pdday ${s === t ? 'today' : ''} ${has ? 'has' : ''}" data-pd="${s}" ${past ? 'disabled' : ''}>${d}</button>`; }
+      $('#pdCal', el).innerHTML = `<div class="cal-head"><button class="hbtn" id="pdPrev" ${y === now.getFullYear() && mo === now.getMonth() ? 'disabled style="opacity:.3"' : ''}>‹</button><h2 style="text-align:center">${m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2><button class="hbtn" id="pdNext">›</button></div>
+        <div class="pdgrid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span class="dow">${x}</span>`).join('')}${cells}</div>`;
+      $('#pdPrev', el).onclick = () => { m = new Date(y, mo - 1, 1); paint(); };
+      $('#pdNext', el).onclick = () => { m = new Date(y, mo + 1, 1); paint(); };
+      $$('#pdCal [data-pd]', el).forEach(b => b.onclick = () => pick(b.dataset.pd));
+    };
+    $$('.chips [data-pd]', el).forEach(b => b.onclick = () => pick(b.dataset.pd));
+    paint();
+  });
+}
 
 /* ============ swipe from the left edge to go back ============ */
 function goBack() {
