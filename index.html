@@ -248,6 +248,20 @@ nav.tabs button svg{pointer-events:none}
 .vresult img{width:100%;display:block;max-height:64vh;object-fit:contain}
 .vtag{position:absolute;left:10px;bottom:10px;background:rgba(42,36,32,.75);color:#fff;font-size:12px;padding:4px 9px;border-radius:9px}
 .vcard img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover}
+.mewrap{position:relative;display:inline-block}
+.mex{position:absolute;right:-6px;top:-6px;width:24px;height:24px;border-radius:12px;background:var(--ink);color:#fff;font-size:15px;line-height:24px;text-align:center;z-index:2;box-shadow:0 0 0 2px var(--card)}
+.viewer{position:fixed;inset:0;background:rgba(10,8,6,.96);display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;touch-action:none}
+.viewer.open{opacity:1}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform}
+.viewer .vx{position:absolute;top:calc(var(--st) + 12px);left:calc(14px + var(--sl));height:36px;padding:0 16px;border-radius:18px;background:rgba(255,255,255,.92);color:var(--ink);font-weight:600;font-size:15px}
+.viewer .vhint{position:absolute;bottom:calc(var(--sb) + 18px);left:0;right:0;text-align:center;color:rgba(255,255,255,.6);font-size:13px;pointer-events:none}
+img.big-img,img.selfie,.vresult img,img.tagthumb{cursor:zoom-in}
+.field{position:relative}
+.sugbox{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.sug{height:32px;padding:0 11px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-size:14px;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.sug b{font-weight:700;color:var(--accent)}
+.sug.own{border-color:#e2c7bb;background:#fbf2ee}
+.sugdot{width:6px;height:6px;border-radius:3px;background:var(--accent)}
 </style>
 </head>
 <body>
@@ -369,10 +383,10 @@ async function loadAll() {
   S.days = new Map(days.map(d => [d.date, d]));
   if (cats && cats.list && cats.list.length) S.cats = cats.list;
   else { S.cats = DEFAULT_CATS.map(n => ({ id: uid(), name: n })); await saveCats(); }
-  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', lastCat: prefs.lastCat || null, tabs: prefs.tabs || null });
+  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', lastCat: prefs.lastCat || null, tabs: prefs.tabs || null, thumbV: prefs.thumbV || 1 });
 }
 const saveCats = () => Store.put('meta', { id: 'cats', list: S.cats });
-const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, lastCat: S.lastCat, tabs: S.tabs });
+const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, lastCat: S.lastCat, tabs: S.tabs, thumbV: S.thumbV });
 const itemById = id => S.items.find(i => i.id === id);
 const outfitById = id => S.outfits.find(o => o.id === id);
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || 'Unsorted';
@@ -521,7 +535,7 @@ function render() {
   if (S.tab === 'more') renderMore(); else if (PAGES[S.tab]) PAGES[S.tab].render(); else { S.tab = 'closet'; renderCloset(); }
   hydrate($('#app'));
 }
-const storageBanner = () => Store.durable ? '' : `<div class="banner">Preview mode: this browser isn't letting the app save, so anything you add will disappear when you close it. Once it's installed on her phone, everything is saved.</div>`;
+const storageBanner = () => Store.durable ? '' : `<div class="banner">Preview mode: this browser isn't letting the app save, so anything you add will disappear when you close it. Once it's installed on your phone, everything is saved.</div>`;
 
 /* ============ CLOSET ============ */
 function itemCard(it, wm, selectable) {
@@ -554,7 +568,7 @@ function renderCloset() {
   const unsorted = pool.filter(i => !known.has(i.cat));
   let html = storageBanner();
   if (!S.items.length) {
-    html += `<div class="empty"><div class="big">Her closet starts here</div>Tap <b>+ Add</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}</div>`;
+    html += `<div class="empty"><div class="big">Your closet starts here</div>Tap <b>+ Add</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}</div>`;
     $('#main').innerHTML = html; wireClosetHeader(); return;
   }
   html += `<div id="cfBar">${filterBarHTML(S.cf)}</div>`;
@@ -657,17 +671,17 @@ document.addEventListener('paste', e => {
 function detailFieldsHTML(it = {}, p = 'ed') {
   const seasons = ['Spring', 'Summer', 'Fall', 'Winter'];
   const has = s => (it.season || []).includes(s);
-  return `<label class="field"><span>Name</span><input id="${p}Name" value="${esc(it.name)}" placeholder="e.g. Cream silk blouse"></label>
-    <div class="two-col"><label class="field"><span>Brand</span><input id="${p}Brand" value="${esc(it.brand)}"></label><label class="field"><span>Color</span><input id="${p}Color" value="${esc(it.color)}"></label></div>
-    <div class="two-col"><label class="field"><span>Era / style</span><input id="${p}Era" value="${esc(it.era)}" placeholder="e.g. 90s vintage"></label><label class="field"><span>Dress code</span><select id="${p}Formality">${['', 'Casual', 'Smart casual', 'Business', 'Dressy', 'Formal'].map(f => `<option ${it.formality === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label></div>
-    <div class="field"><span>Season</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="${p}Season">${seasons.map(s => `<button class="chip ${has(s) ? 'on' : ''}" data-season="${s}">${s}</button>`).join('')}</div></div>
-    <div class="tagbox"><div class="row"><img id="${p}TagThumb" class="tagthumb" ${it.tagImgId ? `data-img="${it.tagImgId}"` : 'hidden'} alt="Tag photo"><div style="flex:1"><b style="font-size:15px">Label & care tag</b><div class="small muted">Snap the tag to fill in brand, size, fabric and care${AI.ready() ? '' : ' (reading it needs AI)'}.</div></div></div>
+  return `<div class="tagbox"><div class="row"><img id="${p}TagThumb" class="tagthumb" ${it.tagImgId ? `data-img="${it.tagImgId}"` : 'hidden'} alt="Tag photo"><div style="flex:1"><b style="font-size:15px">Scan the label</b><div class="small muted">${AI.ready() ? 'Snap the brand label, size tag, care tag or price tag. It fills in brand, size, fabric, where it’s made, care and price.' : 'Save a photo of the label. Connect AI in Settings and it reads the brand, size, fabric and care for you.'}</div></div></div>
       <button class="btn block" data-scantag="${p}" style="margin-top:10px">${ICON.camera.replace('<svg', '<svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"')} Scan the tag</button><div class="aibar" id="${p}TagBar"></div></div>
-    <label class="field"><span>Fabric / material</span><input id="${p}Material" value="${esc(it.material)}" placeholder="e.g. 100% cotton"></label>
-    <div class="two-col"><label class="field"><span>Size</span><input id="${p}Size" value="${esc(it.size)}"></label><label class="field"><span>Made in</span><input id="${p}MadeIn" value="${esc(it.madeIn)}"></label></div>
+    <label class="field"><span>Name</span><input id="${p}Name" value="${esc(it.name)}" placeholder="e.g. Cream silk blouse"></label>
+    <div class="two-col"><label class="field"><span>Brand</span><input id="${p}Brand" data-sug="brand" autocomplete="off" autocapitalize="words" value="${esc(it.brand)}"></label><label class="field"><span>Color</span><input id="${p}Color" data-sug="color" autocomplete="off" autocapitalize="words" value="${esc(it.color)}"></label></div>
+    <div class="two-col"><label class="field"><span>Era / style</span><input id="${p}Era" data-sug="era" autocomplete="off" autocapitalize="words" value="${esc(it.era)}" placeholder="e.g. 90s vintage"></label><label class="field"><span>Dress code</span><select id="${p}Formality">${['', 'Casual', 'Smart casual', 'Business', 'Dressy', 'Formal'].map(f => `<option ${it.formality === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label></div>
+    <div class="field"><span>Season</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="${p}Season">${seasons.map(s => `<button class="chip ${has(s) ? 'on' : ''}" data-season="${s}">${s}</button>`).join('')}</div></div>
+    <label class="field"><span>Fabric / material</span><input id="${p}Material" data-sug="material" autocomplete="off" autocapitalize="words" value="${esc(it.material)}" placeholder="e.g. 100% cotton"></label>
+    <div class="two-col"><label class="field"><span>Size</span><input id="${p}Size" data-sug="size" autocomplete="off" autocapitalize="words" value="${esc(it.size)}"></label><label class="field"><span>Made in</span><input id="${p}MadeIn" data-sug="madeIn" autocomplete="off" autocapitalize="words" value="${esc(it.madeIn)}"></label></div>
     <label class="field"><span>Care instructions</span><textarea id="${p}Care" placeholder="e.g. Machine wash cold, lay flat to dry">${esc(it.care)}</textarea></label>
     <div class="two-col"><label class="field"><span>Decade it's from</span><select id="${p}Decade">${['', 'Before 1960', '1960s', '1970s', '1980s', '1990s', '2000s', '2010s', '2020s'].map(d => `<option value="${d}" ${(it.decade || '') === d ? 'selected' : ''}>${d || '—'}</option>`).join('')}</select></label><label class="field"><span>Date bought</span><input type="date" id="${p}Bought" value="${esc(it.purchased || '')}"></label></div>
-    <div class="two-col"><label class="field"><span>Price paid</span><input id="${p}Price" inputmode="decimal" value="${it.price ?? ''}" placeholder="$"></label><label class="field"><span>Where from</span><input id="${p}Store" value="${esc(it.store)}"></label></div>`;
+    <div class="two-col"><label class="field"><span>Price paid</span><input id="${p}Price" inputmode="decimal" value="${it.price ?? ''}" placeholder="$"></label><label class="field"><span>Where from</span><input id="${p}Store" data-sug="store" autocomplete="off" autocapitalize="words" value="${esc(it.store)}"></label></div>`;
 }
 function wireSeasonChips(root, p) { $$(`#${p}Season [data-season]`, root).forEach(b => b.onclick = () => b.classList.toggle('on')); }
 function readDetailFields(root, p) {
@@ -697,7 +711,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
     <div id="edTolWrap" hidden><div class="row small muted" style="margin-top:4px"><span>Gentle</span><span class="spacer"></span><span>Strong</span></div><input type="range" id="edTol" min="8" max="70" value="30"></div>
     ${item ? '' : `<div id="edAi" class="aibar" ${aiOn ? '' : 'hidden'}></div>
     <div class="field" style="margin-top:12px"><span>Section</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="edCats">${S.cats.map(c => `<button class="chip" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
-    <details id="edMore" style="margin-bottom:12px"><summary class="muted" style="padding:6px 0;font-size:15px">Details</summary><div id="edFields" style="margin-top:8px"></div></details>`}
+    <details id="edMore" open style="margin-bottom:12px"><summary class="muted" style="padding:6px 0;font-size:15px">Details & label</summary><div id="edFields" style="margin-top:8px"></div></details>`}
     <div class="row" style="margin-top:8px">${!item && total > 1 ? '<button class="btn" id="edSkip">Skip</button>' : ''}<button class="btn primary" id="edSave" style="flex:1">Save</button></div>`, { full: true, closeLabel: 'Close', onClose: () => { if (!item && saved) { toast(`Added ${saved} item${saved > 1 ? 's' : ''}`); render(); } } });
   const el = api.el;
   const paintCats = () => $$('#edCats [data-c]', el).forEach(b => b.classList.toggle('on', b.dataset.c === cat));
@@ -708,7 +722,9 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
     if (!aiOn || !cur) return;
     aiBar(`<span class="spin"></span> Taking a look…`);
     try {
-      const g = await AI.tagItem(cur);
+      const hi = await blobToCanvas(sources[idx], 1568).catch(() => cur);
+      const extra = []; if (edTag) { try { const r = await Store.get('images', edTag); extra.push(await blobToCanvas(new Blob([r.buf], { type: r.type }), 1568)); } catch (e) { } }
+      const g = await AI.tagItem([hi, ...extra]);
       if (token !== loadToken) return;
       guess = g;
       const sec = S.cats.find(c => c.name.toLowerCase() === String(g.section || '').toLowerCase());
@@ -726,7 +742,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
     $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Remove background';
     $('#edCount', el).textContent = total > 1 ? `${idx + 1} of ${total}` : '';
     $('#edPrev', el).innerHTML = '<div class="busy">Loading…</div>';
-    if (!item) { $('#edFields', el).innerHTML = detailFieldsHTML(prefill || {}, 'ed'); wireSeasonChips(el, 'ed'); $('#edMore', el).open = !!prefill;
+    if (!item) { $('#edFields', el).innerHTML = detailFieldsHTML(prefill || {}, 'ed'); wireSeasonChips(el, 'ed'); 
       $('[data-scantag]', el).onclick = () => scanTagFlow(el, 'ed', async id => { if (edTag) await deleteImage(edTag); edTag = id; }); }
     paintCats();
     try {
@@ -817,7 +833,6 @@ function openItemSheet(id) {
       wireSeasonChips(el, 'i');
       wireItemPhotos(el, it, () => { api.close(); setTimeout(() => openItemSheet(it.id), 300); });
       $('[data-scantag]', el).onclick = () => scanTagFlow(el, 'i', async id => { const old = it.tagImgId; it.tagImgId = id; await saveItem(it); if (old) await deleteImage(old); });
-      $('#iTagThumb', el).onclick = () => it.tagImgId && openSheet(`<img class="big-img" data-img="${it.tagImgId}" alt="Tag" style="max-height:75vh">`);
       $$('[data-c]', el).forEach(b => b.onclick = async () => { it.cat = b.dataset.c; $$('[data-c]', el).forEach(x => x.classList.toggle('on', x === b)); await saveItem(it); });
       $$('[data-st]', el).forEach(b => b.onclick = async () => { it.status = b.dataset.st; $$('[data-st]', el).forEach(x => x.classList.toggle('on', x === b)); await saveItem(it); });
       const saveFields = async () => { Object.assign(it, readDetailFields(el, 'i'), { notes: $('#iNotes', el).value }); await saveItem(it); };
@@ -831,8 +846,7 @@ function openItemSheet(id) {
       $('#iGuess', el) && ($('#iGuess', el).onclick = async () => {
         $('#iAi', el).innerHTML = '<span class="spin"></span> Taking a look…';
         try {
-          const rec = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800);
-          const g = await AI.tagItem(c);
+          const g = await AI.tagItem(await itemCanvases(it));
           // overwrite with fresh guesses, keep price/size/store
           ['Name', 'Brand', 'Color', 'Era', 'Material'].forEach(k => { const f = $('#i' + k, el); if (f) f.value = ''; });
           $('#iFormality', el).value = ''; $$('#iSeason .chip', el).forEach(b => b.classList.remove('on'));
@@ -908,15 +922,29 @@ function openOutfitSheet(id) {
 async function renderOutfitThumb(o) {
   const W = 640, H = 800, c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d'); ctx.fillStyle = o.bg || '#ffffff'; ctx.fillRect(0, 0, W, H);
+  // load every piece first so the whole look can be scaled to fit the frame (nothing cut off, no wasted space)
+  const parts = [];
   for (const p of o.items) {
     const it = itemById(p.itemId); if (!it) continue;
-    try {
-      const im = await loadImageEl(await imgURL(it.imgId));
-      const w = p.w * W, h = w * (im.naturalHeight / im.naturalWidth);
-      ctx.save(); ctx.translate(p.x * W, p.y * H); ctx.rotate((p.rot || 0) * Math.PI / 180); if (p.flip) ctx.scale(-1, 1);
-      ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
-    } catch (e) { }
+    try { parts.push({ p, im: await loadImageEl(await imgURL(it.imgId)) }); } catch (e) { }
   }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const { p, im } of parts) {
+    const w = p.w * W, h = w * (im.naturalHeight / im.naturalWidth), a = (p.rot || 0) * Math.PI / 180;
+    const ex = Math.abs(w / 2 * Math.cos(a)) + Math.abs(h / 2 * Math.sin(a)), ey = Math.abs(w / 2 * Math.sin(a)) + Math.abs(h / 2 * Math.cos(a));
+    x0 = Math.min(x0, p.x * W - ex); x1 = Math.max(x1, p.x * W + ex); y0 = Math.min(y0, p.y * H - ey); y1 = Math.max(y1, p.y * H + ey);
+  }
+  ctx.save();
+  if (parts.length) {
+    const pad = 0.06, sc = Math.min(1.8, (W * (1 - 2 * pad)) / (x1 - x0), (H * (1 - 2 * pad)) / (y1 - y0));
+    ctx.translate(W / 2, H / 2); ctx.scale(sc, sc); ctx.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+  }
+  for (const { p, im } of parts) {
+    const w = p.w * W, h = w * (im.naturalHeight / im.naturalWidth);
+    ctx.save(); ctx.translate(p.x * W, p.y * H); ctx.rotate((p.rot || 0) * Math.PI / 180); if (p.flip) ctx.scale(-1, 1);
+    ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.restore();
+  }
+  ctx.restore();
   const old = o.thumbId;
   o.thumbId = await saveImage(await canvasToBlob(c, 'image/jpeg', 0.86));
   if (old && old !== o.thumbId) await deleteImage(old);
@@ -956,7 +984,7 @@ function openMaker({ outfit = null, startWith = [], forDate = null, onSaved = nu
   function placeOne(i) { const p = o.items[i], el = C.querySelector(`[data-k="${i}"]`); if (!el) return; el.style.left = p.x * 100 + '%'; el.style.top = p.y * 100 + '%'; el.style.width = p.w * 100 + '%'; el.style.transform = `translate(-50%,-50%) rotate(${p.rot || 0}deg) scaleX(${p.flip ? -1 : 1})`; }
   function drawTools() {
     const T = $('#mkTools', root);
-    if (sel < 0) { T.innerHTML = BGS.map(b => `<button class="swatch ${o.bg === b ? 'on' : ''}" data-bg="${b}" style="background:${b}" aria-label="background"></button>`).join(''); $$('[data-bg]', T).forEach(b => b.onclick = () => { o.bg = b.dataset.bg; draw(); }); return; }
+    if (sel < 0) { T.innerHTML = (o.items.length > 1 ? '<button data-auto>Auto-arrange</button>' : '') + BGS.map(b => `<button class="swatch ${o.bg === b ? 'on' : ''}" data-bg="${b}" style="background:${b}" aria-label="background"></button>`).join(''); $$('[data-bg]', T).forEach(b => b.onclick = () => { o.bg = b.dataset.bg; draw(); }); $('[data-auto]', T) && ($('[data-auto]', T).onclick = () => { o.items = autoLayout(o.items.map(x => x.itemId)); sel = -1; draw(); }); return; }
     T.innerHTML = `<button data-t="back">Back</button><button data-t="front">Front</button><button data-t="smaller">−</button><button data-t="bigger">+</button><button data-t="flip">Flip</button><button data-t="del" style="color:var(--danger)">Remove</button>`;
     $$('[data-t]', T).forEach(b => b.onclick = () => {
       const p = o.items[sel]; const t = b.dataset.t;
@@ -1037,16 +1065,16 @@ function dayEditorHTML(date) {
   const extra = (d.itemIds || []).map(itemById).filter(Boolean);
   const fromOutfit = o ? o.items.map(x => itemById(x.itemId)).filter(Boolean) : [];
   const hasLook = !!(o || extra.length);
-  const outfitCard = `<div class="dcard"><h4>${future ? 'Planned outfit' : date === t ? 'What she’s wearing' : 'What she wore'}<span class="spacer"></span>${o ? '<button data-de="pickoutfit">Change</button>&nbsp;&nbsp;<button data-de="rmoutfit" style="color:var(--danger)">Remove</button>' : ''}</h4>
+  const outfitCard = `<div class="dcard"><h4>${future ? 'Planned outfit' : date === t ? 'What you’re wearing' : 'What you wore'}<span class="spacer"></span>${o ? '<button data-de="pickoutfit">Change</button>&nbsp;&nbsp;<button data-de="rmoutfit" style="color:var(--danger)">Remove</button>' : ''}</h4>
     ${o ? `<div class="row" style="align-items:flex-start;gap:12px"><button data-de="openoutfit"><img class="othumb" data-img="${o.thumbId}" alt=""></button><div><b>${esc(o.name)}</b><div class="mini" style="margin-top:8px">${fromOutfit.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""></span>`).join('')}</div></div></div>`
       : `<div class="row"><button class="addbox" data-de="pickoutfit" style="padding:16px 8px">${ICON.hanger}Pick a saved outfit</button><button class="addbox" data-de="newoutfit" style="padding:16px 8px">${ICON.plus}Style a new one</button></div>${AI.ready() ? `<button class="linkbtn" data-de="askai" style="margin-top:10px">✨ Not sure? Ask the stylist</button>` : ''}`}</div>`;
   const piecesCard = `<div class="dcard"><h4>${o ? 'Also wore' : 'Pieces worn'}<span class="spacer"></span><button data-de="additems">${extra.length ? 'Edit' : '+ Add'}</button></h4>
-    ${extra.length ? `<div class="mini">${extra.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""><button class="x" data-rmitem="${i.id}">×</button></span>`).join('')}</div>` : `<p class="small muted" style="margin:0">${o ? 'Shoes, a bag, anything that wasn’t in the outfit.' : 'Or just add the pieces she wore. They’ll count as worn.'}</p>`}</div>`;
+    ${extra.length ? `<div class="mini">${extra.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""><button class="x" data-rmitem="${i.id}">×</button></span>`).join('')}</div>` : `<p class="small muted" style="margin:0">${o ? 'Shoes, a bag, anything that wasn’t in the outfit.' : 'Or just add the pieces you wore. They’ll count as worn.'}</p>`}</div>`;
   const mirrorCard = future ? '' : `<div class="dcard"><h4>Mirror selfie ${infoBtn('mirror')}<span class="spacer"></span>${d.selfieId ? '<button data-de="selfie">Replace</button>&nbsp;&nbsp;<button data-de="rmselfie" style="color:var(--danger)">Remove</button>' : ''}</h4>
     ${d.selfieId ? `<img class="selfie" data-img="${d.selfieId}" alt="">` : `<button class="addbox" data-de="selfie">${ICON.camera}${date === t ? 'Snap today’s look' : 'Add a photo from that day'}</button>`}</div>`;
   const tryCard = d.virtualId ? `<div class="dcard"><h4>✨ Virtual selfie ${infoBtn('tryon')}<span class="spacer"></span><button data-de="tryon">Redo</button>&nbsp;&nbsp;<button data-de="rmvirtual" style="color:var(--danger)">Remove</button></h4><img class="selfie" data-img="${d.virtualId}" alt=""><p class="small muted" style="margin:6px 0 0">AI preview, not a real photo.</p></div>`
-    : hasLook ? `<div class="trybar"><button class="linkbtn" data-de="tryon">✨ See it on her (virtual selfie)</button> ${infoBtn('tryon')}</div>` : '';
-  const noteCard = `<div class="dcard"><h4>Note</h4><textarea data-de="note" style="width:100%;border:0;background:transparent;font:inherit;font-size:16px;min-height:44px;resize:vertical;padding:0;color:var(--ink)" placeholder="${future ? 'Where is she going?' : 'How did it feel? Where did she wear it?'}">${esc(d.note)}</textarea></div>`;
+    : hasLook ? `<div class="trybar"><button class="linkbtn" data-de="tryon">✨ See it on me (virtual selfie)</button> ${infoBtn('tryon')}</div>` : '';
+  const noteCard = `<div class="dcard"><h4>Note</h4><textarea data-de="note" style="width:100%;border:0;background:transparent;font:inherit;font-size:16px;min-height:44px;resize:vertical;padding:0;color:var(--ink)" placeholder="${future ? 'Where are you going?' : 'How did it feel? Where did you wear it?'}">${esc(d.note)}</textarea></div>`;
   return future ? outfitCard + piecesCard + tryCard + noteCard : outfitCard + piecesCard + mirrorCard + tryCard + noteCard;
 }
 function wireDayEditor(root, date, rerender) {
@@ -1167,19 +1195,20 @@ async function renderSettings() {
     <div id="aiModels" ${ai.models?.length ? '' : 'hidden'}>
       <div class="two-col"><label class="field"><span>Stylist model</span><select id="aiChat">${(ai.models || []).map(m => `<option ${m === ai.chatModel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
       <label class="field"><span>Tagging model</span><select id="aiTag">${(ai.models || []).map(m => `<option ${m === ai.tagModel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label></div>
+      <p class="small muted" style="margin:-6px 0 10px">For the best logo and label reading, use the same model for tagging as for the stylist. It still costs only a fraction of a cent per piece.</p>
     </div>
     <label class="toggle"><input type="checkbox" id="aiAuto" ${ai.autoTag !== false ? 'checked' : ''}> Guess details automatically when adding clothes</label>
     <label class="toggle"><input type="checkbox" id="aiWx" ${ai.weather ? 'checked' : ''}> Let the stylist check the local weather</label>
-    <label class="field" style="margin-top:10px"><span>Tell the stylist about her style</span><textarea id="aiNotes" placeholder="e.g. Loves neutrals and gold jewelry. Prefers flats. Works in an office 3 days a week. Avoids anything too tight at the waist.">${esc(ai.styleNotes || '')}</textarea></label>
+    <label class="field" style="margin-top:10px"><span>Tell the stylist about your style</span><textarea id="aiNotes" placeholder="e.g. Loves neutrals and gold jewelry. Prefers flats. Works in an office 3 days a week. Avoids anything too tight at the waist.">${esc(ai.styleNotes || '')}</textarea></label>
     ${AI.ready() && untagged ? `<button class="btn block" id="aiTagAll">✨ Tag ${untagged} piece${untagged > 1 ? 's' : ''} that AI hasn’t looked at</button><p class="small muted" id="tagProg"></p>` : ''}
     ${ai.key ? '<button class="linkbtn" id="aiForget" style="color:var(--danger);margin-top:6px">Remove key from this phone</button>' : ''}
   </div>
   ${tryOnSettingsHTML()}
   <div class="setgroup"><h2>Closet sections</h2>
-    <p class="small muted" style="margin:-4px 0 10px">The order here is the order sections appear in her closet and the outfit maker.</p>
+    <p class="small muted" style="margin:-4px 0 10px">The order here is the order sections appear in your closet and the outfit maker.</p>
     ${S.cats.map((c, i) => `<div class="catrow"><span class="nm">${esc(c.name)} <span class="muted small">${counts.get(c.id) || 0}</span></span><button data-up="${i}" ${i === 0 ? 'disabled style="opacity:.3"' : ''}>↑</button><button data-dn="${i}" ${i === S.cats.length - 1 ? 'disabled style="opacity:.3"' : ''}>↓</button><button data-rn="${c.id}">✎</button><button data-rm="${c.id}" style="color:var(--danger)">×</button></div>`).join('')}
     <button class="btn block" id="catAdd" style="margin-top:6px">+ Add a section</button></div>
-  <div class="setgroup"><h2>Her data</h2>
+  <div class="setgroup"><h2>Your data</h2>
     <div class="stats" style="margin-top:0"><div class="stat"><b>${S.items.length}</b><span>pieces</span></div><div class="stat"><b>${S.outfits.length}</b><span>outfits</span></div><div class="stat"><b>${S.days.size}</b><span>days logged</span></div></div>
     <p class="small muted" id="storeInfo">Everything is stored privately on this phone.</p>
     <button class="btn block" id="persistBtn" style="margin-bottom:10px">Ask iPhone to keep the data safe</button>
@@ -1200,7 +1229,7 @@ async function renderSettings() {
       if (!models.length) throw new Error('No models available on that account');
       const pick = (re, fallback) => models.find(m => re.test(m)) || fallback;
       const chat = prov === 'anthropic' ? pick(/sonnet/, models[0]) : pick(/^gpt-[\d.]+$/, pick(/^gpt-(?!.*(mini|nano))/, models[0]));
-      const tag = prov === 'anthropic' ? pick(/haiku/, chat) : pick(/^gpt-[\d.]+-mini$/, pick(/mini/, chat));
+      const tag = chat; // the stronger model reads logos and labels far better; tagging is still very cheap
       S.ai = Object.assign({}, S.ai, { provider: prov, key, models, chatModel: chat, tagModel: tag });
       await saveAI(); toast('AI connected'); render();
     } catch (e) { st.innerHTML = `<span style="color:var(--danger)">${esc(e.message || e)}</span>`; }
@@ -1221,8 +1250,7 @@ async function renderSettings() {
       if (S.tab !== 'settings') break;
       $('#tagProg').textContent = `Tagging ${done + failed + 1} of ${list.length}…`;
       try {
-        const rec = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800);
-        const g = await AI.tagItem(c);
+        const g = await AI.tagItem(await itemCanvases(it));
         for (const k of ['name', 'brand', 'color', 'era', 'material', 'formality']) if (!it[k] && g[k]) it[k] = String(g[k]);
         if (!(it.season || []).length && Array.isArray(g.season)) it.season = g.season.map(s => String(s)[0].toUpperCase() + String(s).slice(1).toLowerCase());
         if (g.tags) it.tags = g.tags;
@@ -1323,7 +1351,7 @@ const AI = {
         r = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.key },
-          body: JSON.stringify({ model: model || c.chatModel, max_completion_tokens: maxTokens * 2, messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role, content: m.content.map(p => p.type === 'image' ? { type: 'image_url', image_url: { url: `data:${p.mediaType};base64,${p.data}` } } : { type: 'text', text: p.text }) }))] })
+          body: JSON.stringify({ model: model || c.chatModel, max_completion_tokens: maxTokens * 2, messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role, content: m.content.map(p => p.type === 'image' ? { type: 'image_url', image_url: { url: `data:${p.mediaType};base64,${p.data}`, detail: 'high' } } : { type: 'text', text: p.text }) }))] })
         });
       }
       j = await r.json().catch(() => ({}));
@@ -1346,28 +1374,46 @@ const AI = {
     if (provider === 'openai') ids = ids.filter(id => /^(gpt|o\d|chatgpt)/.test(id) && !/(audio|realtime|tts|transcribe|image|search|instruct|embedding|moderation|codex|oss)/.test(id)).sort().reverse();
     return ids;
   },
-  async tagItem(canvas) {
+  /* canvases: one or more photos of the same piece (main photo, extra angles, label). Sent at high resolution so logos and tags are readable. */
+  async tagItem(canvases) {
     const c = this.cfg();
-    const data = canvasToB64(canvas, 640);
+    const list = (Array.isArray(canvases) ? canvases : [canvases]).filter(Boolean).slice(0, 4);
     const sections = S.cats.map(c => c.name);
-    const prompt = `Look at this clothing item from my closet and catalog it. Reply with ONLY a JSON object, no other text:
-{"section": one of ${JSON.stringify(sections)},
- "name": short shopping-style name, 2-5 words (e.g. "Cream silk blouse"),
- "color": the garment's main color in plain words: one color, or two if it is truly split evenly (e.g. "navy" or "black and white"). Ignore graphics, prints, logos, text and small trims,
- "brand": the brand if you can tell from a logo, label, printed text or signature design. If you mention a brand anywhere (including in "name"), it MUST also go here. Otherwise "",
+    const prompt = `${list.length > 1 ? `These ${list.length} photos all show the SAME clothing item (different angles, close-ups or its label).` : 'This photo shows one clothing item.'} Catalog it for my closet.
+
+Work in this order:
+1. READ FIRST. Look closely at every part of the photo(s), zooming in mentally on small details: neck labels, hang tags, price tags, care tags, embroidered or printed logos, buttons, zipper pulls, rivets, sole and tongue of shoes, patches, sponsor marks and any text. Transcribe what you can read into "visibleText".
+2. BRAND. Use what you read or recognize. A logo counts even without text (e.g. Nike swoosh, adidas three stripes or trefoil, Levi's red tab, Ralph Lauren pony, Lacoste crocodile, Carhartt "C", Patagonia mountain). For sports jerseys and team merch, the brand is the maker (Nike, adidas, Fanatics, Mitchell & Ness…) and the team/league/player go in "name". Only leave "brand" empty if there is truly nothing to go on.
+3. AGE. Assume a piece is recent unless there is real evidence it is old. Judge from tag and logo designs, sizing labels, construction and sports details. Sports jerseys: use the maker and the current logos/templates (e.g. NBA jerseys by Nike are 2017 or later; adidas was 2006-2017; Champion/Reebok earlier) and the player and number if you know the roster. Only use a decade before the 2010s, or call it vintage, when you see specific evidence, and say what it is in "decadeReason".
+
+Reply with ONLY a JSON object, no other text:
+{"visibleText": ["every word, number or logo you could read or recognize"],
+ "section": one of ${JSON.stringify(sections)},
+ "name": short shopping-style name, 2-6 words (e.g. "Cream silk blouse", "Spurs Wembanyama #1 jersey"),
+ "color": the garment's main color in plain words: one color, or two if truly split evenly. Ignore graphics, prints, logos, text and small trims,
+ "brand": the brand (see step 2). If you mention a brand anywhere, including in "name", it MUST also go here,
  "brandConfidence": "high" | "medium" | "low",
- "era": era or style period, e.g. "Modern", "Y2K", "1990s vintage", "1970s-inspired",
- "decade": your best guess of the decade it was actually made, one of ["Before 1960","1960s","1970s","1980s","1990s","2000s","2010s","2020s"] (current-looking pieces are "2020s"),
- "material": most likely fabric,
+ "era": style period, e.g. "Modern", "Y2K-inspired", "1990s vintage", "Western",
+ "decade": one of ["Before 1960","1960s","1970s","1980s","1990s","2000s","2010s","2020s"] for when it was MADE (current pieces are "2020s"),
+ "decadeReason": one short sentence of evidence,
+ "material": the fabric (exact if a care tag is readable, otherwise your best guess),
+ "size": the size if a tag shows it, else "",
  "pattern": e.g. "solid", "floral print", "stripe", "graphic print",
  "season": array from ["Spring","Summer","Fall","Winter"],
  "formality": one of "Casual","Smart casual","Business","Dressy","Formal",
- "tags": 3-6 short style words (e.g. "minimalist","boho","preppy"),
- "care": the usual care for this kind of garment and fabric, short plain English, one step per line}`;
-    const out = await this.chat({ system: 'You are an expert fashion cataloguer and vintage clothing appraiser. Be accurate, and use brandConfidence to say how sure you are about the brand.', messages: [{ role: 'user', content: [{ type: 'image', mediaType: 'image/jpeg', data }, { type: 'text', text: prompt }] }], model: c.tagModel || c.chatModel, maxTokens: 700 });
+ "tags": 3-6 short style words (e.g. "minimalist","sporty","preppy"),
+ "care": care instructions, short plain English, one step per line (from the care tag if readable, otherwise the usual care for this garment and fabric)}`;
+    const content = list.map(cv => ({ type: 'image', mediaType: 'image/jpeg', data: canvasToB64(cv, 1568) }));
+    content.push({ type: 'text', text: prompt });
+    const out = await this.chat({ system: 'You are an expert fashion cataloguer with sharp eyes for logos, labels and tags, and deep knowledge of brands, sportswear and vintage dating. Read carefully before you decide. Be accurate and say how sure you are.', messages: [{ role: 'user', content }], model: c.tagModel || c.chatModel, maxTokens: 1400 });
     return parseJSONLoose(out);
   }
 };
+async function itemCanvases(it) {
+  const ids = [...photosOf(it), it.tagImgId].filter(Boolean).slice(0, 4), out = [];
+  for (const id of ids) { try { const r = await Store.get('images', id); out.push(await blobToCanvas(new Blob([r.buf], { type: r.type }), 1568)); } catch (e) { } }
+  return out;
+}
 function canvasToB64(src, max = 640) {
   const sc = Math.min(1, max / Math.max(src.width, src.height));
   const c = document.createElement('canvas'); c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc);
@@ -1406,7 +1452,7 @@ function closetContext(focusIds = []) {
   const recent = [...S.days.values()].filter(d => d.date >= since && d.date <= t).sort((a, b) => a.date.localeCompare(b.date)).map(d => `${d.date}: ${dayItemIds(d).map(refOf).join(', ')}`);
   const planned = [...S.days.values()].filter(d => d.date > t && d.outfitId).map(d => `${d.date}: ${orefOf(d.outfitId)}`);
   return `TODAY: ${fmtDate(t, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (${t})
-${S.ai?.styleNotes ? `\nHER STYLE NOTES (from her):\n${S.ai.styleNotes}\n` : ''}
+${S.ai?.styleNotes ? `\nTHEIR STYLE NOTES (in their own words):\n${S.ai.styleNotes}\n` : ''}
 CLOSET (code | section | name | color | brand | era | decade made | when bought | material | dress code | seasons | style words | wear history | availability):
 ${lines.join('\n') || '(empty)'}
 
@@ -1417,20 +1463,20 @@ WORN IN THE LAST 3 WEEKS:
 ${recent.join('\n') || '(nothing logged)'}
 ${planned.length ? '\nALREADY PLANNED:\n' + planned.join('\n') : ''}${focusIds.length ? `\n\nSHE IS ASKING ABOUT THESE PIECES: ${focusIds.map(refOf).join(', ')}` : ''}`;
 }
-const STYLIST_SYSTEM = `You are a warm, sharp personal stylist built into a private wardrobe app. You help one woman dress from the clothes she already owns.
+const STYLIST_SYSTEM = `You are a warm, sharp personal stylist built into a private wardrobe app. You help one person dress from the clothes they already own. Talk to them directly as "you", and don't assume their gender; follow their style notes.
 
 Rules:
-- Only use pieces from her CLOSET list, referenced by their codes (like i3k9xq). Never invent pieces.
-- Skip pieces marked UNAVAILABLE unless she asks for them.
-- Think about weather, the occasion, season, dress code, color harmony, proportion and texture. When it makes sense, bring back pieces she hasn't worn in a while, and avoid repeating what she wore in the last few days.
-- Each suggested outfit should be a complete look: a top and bottom or a dress, plus shoes, a layer, a bag or accessories when she has them.
+- Only use pieces from their CLOSET list, referenced by their codes (like i3k9xq). Never invent pieces.
+- Skip pieces marked UNAVAILABLE unless they ask for them.
+- Think about weather, the occasion, season, dress code, color harmony, proportion and texture. When it makes sense, bring back pieces they haven't worn in a while, and avoid repeating what they wore in the last few days.
+- Each suggested outfit should be a complete look: a top and bottom or a dress, plus shoes, a layer, a bag or accessories when they have them.
 - Write like a friend who's a stylist: short and specific, 2-5 sentences or a short list. Don't list the codes in your prose; name the pieces in plain words.
 - If a missing piece would really complete a look, mention it in prose as an idea, never in the JSON.
 - Whenever you suggest outfits, end your reply with a JSON code block exactly like:
 \`\`\`json
 {"outfits":[{"name":"Short catchy name","items":["i3k9xq","i8a2bc"],"why":"One sentence on why it works."}]}
 \`\`\`
-Give 1-3 outfits unless she asks for more (a trip can have one per day). If she's only chatting or asking a question, you can skip the JSON.`;
+Give 1-3 outfits unless they ask for more (a trip can have one per day). If they're only chatting or asking a question, you can skip the JSON.`;
 
 /* ============ STYLIST ============ */
 let stylistBusy = false;
@@ -1441,12 +1487,12 @@ function renderStylist() {
   setHeader('Stylist', S.chat.length ? `<button class="hbtn" id="newChat">New chat</button>` : '');
   const main = $('#main');
   if (!AI.ready()) {
-    main.innerHTML = storageBanner() + `<div class="empty"><div class="big">✨ Her personal stylist</div>Ask for an outfit for today, a wedding, a work trip, or ideas for a piece she never wears. It only suggests clothes from her own closet.<br><br>It needs an AI connection first.<br><br><button class="btn primary" id="goAI">Set up AI</button></div>`;
+    main.innerHTML = storageBanner() + `<div class="empty"><div class="big">✨ Your personal stylist</div>Ask for an outfit for today, a wedding, a work trip, or ideas for a piece you never wear. It only suggests clothes from your own closet.<br><br>It needs an AI connection first.<br><br><button class="btn primary" id="goAI">Set up AI</button></div>`;
     $('#goAI').onclick = () => { openPage('settings'); setTimeout(() => $('#aiSection')?.scrollIntoView({ behavior: 'smooth' }), 100); };
     return;
   }
   const quick = ['What should I wear today?', 'Date night', 'Work meeting', 'Weekend brunch', 'Something I haven’t worn lately', 'Pack for a 4-day trip'];
-  main.innerHTML = storageBanner() + `<div class="chat" id="chat">${S.chat.length ? S.chat.map(msgHTML).join('') : `<div class="empty" style="padding:30px 10px 10px"><div class="big">What’s the occasion?</div>Ask anything: an event, the weather, a piece to build around. It knows her whole closet and what she’s worn lately.</div>`}${stylistBusy ? '<div class="bubble ai typing"><span></span><span></span><span></span></div>' : ''}</div>
+  main.innerHTML = storageBanner() + `<div class="chat" id="chat">${S.chat.length ? S.chat.map(msgHTML).join('') : `<div class="empty" style="padding:30px 10px 10px"><div class="big">What’s the occasion?</div>Ask anything: an event, the weather, a piece to build around. It knows your whole closet and what you’ve worn lately.</div>`}${stylistBusy ? '<div class="bubble ai typing"><span></span><span></span><span></span></div>' : ''}</div>
     ${S.chat.length ? '' : `<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:4px 0 0;padding:0">${quick.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
     <div class="composer"><textarea id="chatIn" rows="1" placeholder="Ask your stylist…"></textarea><button class="send" id="chatSend" aria-label="Send">↑</button></div>`;
   main.classList.add('withcomposer');
@@ -1481,7 +1527,7 @@ function wireChat() {
   $$('[data-ssave]').forEach(b => b.onclick = async () => { b.disabled = true; await ensureSaved(get(b.dataset.ssave)); toast('Saved to Outfits'); render(); });
   $$('[data-swear]').forEach(b => b.onclick = () => {
     const o = get(b.dataset.swear);
-    openSheet(`<h3>When will she wear “${esc(o.name)}”?</h3><button class="opt" data-w="today">Today</button><button class="opt" data-w="tmrw">Tomorrow</button><label class="field"><span>Another day</span><input type="date" id="wDate"></label>`, {
+    openSheet(`<h3>When will you wear “${esc(o.name)}”?</h3><button class="opt" data-w="today">Today</button><button class="opt" data-w="tmrw">Tomorrow</button><label class="field"><span>Another day</span><input type="date" id="wDate"></label>`, {
       onMount(api) {
         const set = async date => { const saved = await ensureSaved(o); const d = getDay(date); d.outfitId = saved.id; await saveDay(d); api.close(); toast((date === todayStr() ? 'Logged for today' : 'Planned for ' + fmtDate(date))); render(); };
         $('[data-w=today]', api.el).onclick = () => set(todayStr());
@@ -1525,18 +1571,29 @@ function slotFor(it) {
   if (/top|shirt|blouse|sweater|knit|tee|sweatshirt|tank|bodysuit/.test(n)) return 'top';
   return 'acc';
 }
+/* Flat-lay collage: main pieces in a left column (top over bottom, or a dress), extras stacked on the right. */
 function autoLayout(ids) {
-  const slots = { outer: { x: .7, y: .3, w: .42, h: .46 }, top: { x: .4, y: .27, w: .44, h: .4 }, dress: { x: .44, y: .44, w: .48, h: .78 }, bottom: { x: .42, y: .64, w: .38, h: .5 }, shoes: { x: .78, y: .86, w: .28, h: .2 }, bag: { x: .8, y: .62, w: .3, h: .28 }, acc: { x: .14, y: .14, w: .2, h: .18 } };
-  const order = ['bag', 'outer', 'bottom', 'top', 'dress', 'shoes', 'acc'];
-  const used = {};
-  const placed = ids.map(itemById).filter(Boolean).map(it => {
-    const s = slotFor(it), base = slots[s], k = used[s] = (used[s] || 0) + 1, ar = it.ar || 1;
-    let w = base.w; if (w * ar / 1.25 > base.h) w = base.h * 1.25 / ar;
-    const off = (k - 1) * (s === 'acc' ? 0.17 : 0.08);
-    return { s, p: { itemId: it.id, x: base.x + (s === 'acc' ? 0 : off), y: base.y + (s === 'acc' ? off : off * .6), w: Math.max(.1, w), rot: 0, flip: false } };
-  });
-  placed.sort((a, b) => order.indexOf(a.s) - order.indexOf(b.s));
-  return placed.map(x => x.p);
+  const items = ids.map(itemById).filter(Boolean);
+  const by = {}; items.forEach(it => { const k = slotFor(it); (by[k] = by[k] || []).push(it); });
+  let left = [...(by.top || []).slice(0, 1), ...(by.dress || []).slice(0, 1), ...(by.bottom || []).slice(0, 1)];
+  let right = [...(by.top || []).slice(1), ...(by.outer || []), ...(by.acc || []), ...(by.bag || []), ...(by.bottom || []).slice(1), ...(by.dress || []).slice(1), ...(by.shoes || [])];
+  if (!left.length) { left = right.splice(0, 1); }
+  if (by.dress && by.top && !by.bottom) { /* dress plus top: keep both on the left */ }
+  const weight = it => ({ top: 1, outer: 1.2, dress: 2, bottom: 1.3, shoes: .7, bag: .8, acc: .55 })[slotFor(it)] || .8;
+  const column = (list, cx, colW) => {
+    const total = list.reduce((s, it) => s + weight(it), 0) || 1, gap = 0.02;
+    let y = 0.04; const avail = 0.92 - gap * (list.length - 1);
+    return list.map(it => {
+      const hBox = avail * weight(it) / total, ar = it.ar || 1;
+      const w = Math.min(colW, hBox * 1.25 / ar);           // fit inside the box (board is 4:5)
+      const p = { itemId: it.id, x: cx, y: y + hBox / 2, w: Math.max(.08, w), rot: 0, flip: false };
+      y += hBox + gap; return p;
+    });
+  };
+  const placed = right.length ? [...column(left, .33, .56), ...column(right, .78, .36)] : column(left, .5, .7);
+  // draw order: bags and layers behind, then bottoms, tops, shoes, accessories in front
+  const order = ['bag', 'outer', 'bottom', 'dress', 'top', 'shoes', 'acc'];
+  return placed.sort((a, b) => order.indexOf(slotFor(itemById(a.itemId))) - order.indexOf(slotFor(itemById(b.itemId))));
 }
 async function createOutfitFromIds(name, ids) {
   const o = { id: uid(), name: name || `Outfit ${S.outfits.length + 1}`, items: autoLayout(ids), bg: '#ffffff', created: Date.now(), thumbId: null };
@@ -1555,7 +1612,7 @@ function renderCollections() {
     return `<button class="colcard" data-col="${c.id}"><div class="row"><b style="flex:1;font-size:17px">${esc(c.name)}</b><span class="pill">${c.type === 'trip' ? 'Trip' : 'Capsule'}</span></div>
       <div class="small muted" style="margin:2px 0 8px">${c.type === 'trip' && c.start ? fmtDate(c.start, { month: 'short', day: 'numeric' }) + (c.end ? ' – ' + fmtDate(c.end, { month: 'short', day: 'numeric' }) : '') + ' · ' : ''}${ids.length} piece${ids.length === 1 ? '' : 's'} · ${(c.outfitIds || []).length} outfit${(c.outfitIds || []).length === 1 ? '' : 's'}</div>
       <div class="strip">${ids.slice(0, 6).map(id => `<span class="thumb"><img data-img="${itemById(id).imgId}" alt=""></span>`).join('')}</div></button>`;
-  }).join('') : `<div class="empty"><div class="big">Capsules & packing lists</div>Group pieces for a season or a trip. For a trip, add the outfits she plans to wear and the app builds the packing checklist for her.</div>`);
+  }).join('') : `<div class="empty"><div class="big">Capsules & packing lists</div>Group pieces for a season or a trip. For a trip, add the outfits you plan to wear and the app builds the packing checklist for you.</div>`);
   $('#newCol').onclick = () => newCollectionSheet();
   $$('[data-col]').forEach(b => b.onclick = () => { S.sub = 'col:' + b.dataset.col; render(); $('#main').scrollTop = 0; });
 }
@@ -1636,7 +1693,7 @@ function countBy(list, k) { const m = new Map(); list.forEach(it => facetVals(it
 function renderInsights() {
   backHeader('Insights');
   const wm = wearsMap(), t = todayStr(), pool = S.items.filter(i => i.status !== 'archived');
-  if (!pool.length) { $('#main').innerHTML = '<div class="empty"><div class="big">Nothing to measure yet</div>Add clothes and log a few outfits, and her stats show up here.</div>'; return; }
+  if (!pool.length) { $('#main').innerHTML = '<div class="empty"><div class="big">Nothing to measure yet</div>Add clothes and log a few outfits, and your stats show up here.</div>'; return; }
   const per = S.insPeriod || 90;
   const since = per === 'all' ? '' : ymd(new Date(Date.now() - per * 864e5));
   const daysIn = [...S.days.values()].filter(d => d.date <= t && d.date >= since);
@@ -1675,12 +1732,12 @@ function renderInsights() {
     ${cpwList.length ? `<h2 class="sec">Best value ${infoBtn('cpw')}</h2>${grid(cpwList.sort((a, b) => a[1] - b[1]).slice(0, 6).map(x => x[0]), i => money(i.price / wm.get(i.id).n) + '/wear')}` : ''}
     ${cpwList.length > 6 ? `<h2 class="sec">Costing the most per wear</h2>${grid(cpwList.sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]), i => money(i.price / wm.get(i.id).n) + '/wear')}` : ''}
 
-    <h2 class="sec" style="margin-top:26px;font-size:24px">What she owns</h2><p class="small muted" style="margin:-6px 0 4px">Tap any bar to see those pieces in the closet.</p>
+    <h2 class="sec" style="margin-top:26px;font-size:24px">What you own</h2><p class="small muted" style="margin:-6px 0 4px">Tap any bar to see those pieces in the closet.</p>
     ${breakdown('By section', countBy(pool, 'section'), 'section')}
     ${breakdown('Colors', countBy(pool, 'color'), 'color', { empty: 'Add colors (or let AI tag pieces) to see this.' })}
     ${breakdown('Decade', countBy(pool, 'decade'), 'decade', { info: 'vintage', note: withDecade.length ? `${vint.length} vintage piece${vint.length === 1 ? '' : 's'} (${Math.round(100 * vint.length / withDecade.length)}% of pieces with a decade)` : '', empty: 'Set the decade on pieces to see vintage vs new.' })}
-    ${breakdown('Brands', countBy(pool, 'brand'), 'brand', { limit: 10, empty: 'Add brands to see her favorites.' })}
-    ${breakdown('Where she shops', countBy(pool, 'store'), 'store', { limit: 10, empty: 'Fill in “Where from” to see where she shops most.' })}
+    ${breakdown('Brands', countBy(pool, 'brand'), 'brand', { limit: 10, empty: 'Add brands to see your favorites.' })}
+    ${breakdown('Where you shop', countBy(pool, 'store'), 'store', { limit: 10, empty: 'Fill in “Where from” to see where you shop most.' })}
     ${breakdown('Sizes', countBy(pool, 'size'), 'size', { limit: 10 })}
     ${breakdown('Fabrics', countBy(pool, 'material'), 'material', { limit: 10 })}
     ${breakdown('Seasons', countBy(pool, 'season'), 'season')}
@@ -1711,7 +1768,7 @@ async function deleteWish(id) { const w = S.wishes.find(x => x.id === id); S.wis
 function renderWishlist() {
   backHeader('Wishlist', `<button class="hbtn primary" id="newWish">+ Add</button>`);
   $('#main').innerHTML = S.wishes.length ? `<div class="grid two">${S.wishes.map(w => `<button class="ocard" data-w="${w.id}"><div class="th">${w.imgId ? `<img data-img="${w.imgId}" alt="" style="object-fit:contain">` : '<span class="muted" style="font-size:40px">♡</span>'}</div><div class="meta">${esc(w.name || 'Untitled')}<span>${[w.price ? money(w.price) : '', w.store].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</span></div></button>`).join('')}</div>`
-    : `<div class="empty"><div class="big">Thinking of buying something?</div>Save it here with a photo or a screenshot.${AI.ready() ? ' The stylist can tell her how well it would go with what she already owns.' : ''}</div>`;
+    : `<div class="empty"><div class="big">Thinking of buying something?</div>Save it here with a photo or a screenshot.${AI.ready() ? ' The stylist can tell you how well it would go with what you already own.' : ''}</div>`;
   $('#newWish').onclick = () => wishSheet();
   $$('[data-w]').forEach(b => b.onclick = () => wishSheet(S.wishes.find(w => w.id === b.dataset.w)));
 }
@@ -1721,12 +1778,12 @@ function wishSheet(w) {
   openSheet(`<h3>${isNew ? 'Add to wishlist' : 'Wishlist item'}</h3>
     <button class="addbox" id="wImgBtn" style="margin-bottom:12px">${w.imgId ? `<img data-img="${w.imgId}" alt="" style="max-height:200px;max-width:100%">` : ICON.photos + 'Add a photo or screenshot'}</button>
     <label class="field"><span>What is it</span><input id="wName" value="${esc(w.name)}" placeholder="e.g. Camel wool coat"></label>
-    <div class="two-col"><label class="field"><span>Store</span><input id="wStore" value="${esc(w.store)}"></label><label class="field"><span>Price</span><input id="wPrice" inputmode="decimal" value="${w.price ?? ''}" placeholder="$"></label></div>
+    <div class="two-col"><label class="field"><span>Store</span><input id="wStore" value="${esc(w.store)}" data-sug="store" autocomplete="off" autocapitalize="words"></label><label class="field"><span>Price</span><input id="wPrice" inputmode="decimal" value="${w.price ?? ''}" placeholder="$"></label></div>
     <label class="field"><span>Link</span><input id="wUrl" type="url" value="${esc(w.url)}" placeholder="https://"></label>
     ${!isNew && /^https?:\/\//.test(w.url) ? `<p style="margin:-4px 0 12px"><a href="${esc(w.url)}" target="_blank" rel="noopener" style="color:var(--accent)">Open link ↗</a></p>` : ''}
     <label class="field"><span>Notes</span><textarea id="wNotes">${esc(w.notes)}</textarea></label>
     <button class="btn primary block" id="wSave">Save</button>
-    ${isNew ? '' : `${AI.ready() ? '<button class="btn block" id="wAsk" style="margin-top:10px">✨ Would it work with her closet?</button>' : ''}<button class="btn accent block" id="wGot" style="margin-top:10px">Bought it! Move to closet</button><button class="btn danger block" id="wDel" style="margin-top:10px">Remove</button>`}`, {
+    ${isNew ? '' : `${AI.ready() ? '<button class="btn block" id="wAsk" style="margin-top:10px">✨ Would it work with my closet?</button>' : ''}<button class="btn accent block" id="wGot" style="margin-top:10px">Bought it! Move to closet</button><button class="btn danger block" id="wDel" style="margin-top:10px">Remove</button>`}`, {
     closeLabel: 'Cancel',
     onMount(api) {
       const el = api.el;
@@ -1811,11 +1868,14 @@ function openFilterSheet(st, pool, done) {
 AI.readTag = async function (canvas) {
   const c = this.cfg();
   const data = canvasToB64(canvas, 1400);
-  const prompt = `This is a photo of a clothing label / care tag. Read it carefully, including laundry care symbols. Reply with ONLY a JSON object:
+  const prompt = `This is a photo of a clothing label, size tag, care tag or price tag (possibly several). Read it carefully, including laundry care symbols. Reply with ONLY a JSON object:
 {"brand": brand name if shown else "",
  "size": size as printed (e.g. "M", "8", "EU 38 / US 6") else "",
  "material": fabric content exactly as printed, e.g. "70% wool, 30% polyamide; lining 100% viscose", else "",
  "madeIn": country of manufacture if shown else "",
+ "name": a short product name if one is printed (e.g. on a price tag), else "",
+ "color": the color name if printed, else "",
+ "price": the price as a number if a price tag shows one, else null,
  "care": the care instructions in short plain English, one step per line, translating any symbols (e.g. "Machine wash cold, gentle cycle\\nDo not bleach\\nLay flat to dry\\nIron on low\\nDry clean OK"), else ""}
 Only include what you can actually read on the tag. Do not guess.`;
   const out = await this.chat({ system: 'You read clothing labels and care tags accurately, including ISO/GINETEX laundry symbols.', messages: [{ role: 'user', content: [{ type: 'image', mediaType: 'image/jpeg', data }, { type: 'text', text: prompt }] }], model: c.chatModel, maxTokens: 700 });
@@ -1838,7 +1898,9 @@ function scanTagFlow(root, p, onImg) {
       const g = await AI.readTag(c);
       const put = (id, v) => { const el = $('#' + p + id, root); if (el && v) { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); } };
       put('Brand', g.brand); put('Size', g.size); put('Material', g.material); put('MadeIn', g.madeIn); put('Care', g.care);
-      const got = [g.brand && 'brand', g.size && 'size', g.material && 'fabric', g.madeIn && 'origin', g.care && 'care'].filter(Boolean);
+      const putIfEmpty = (id, val) => { const el = $('#' + p + id, root); if (el && val && !el.value) { el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+      putIfEmpty('Name', g.name); putIfEmpty('Color', g.color); if (g.price) putIfEmpty('Price', String(g.price));
+      const got = [g.brand && 'brand', g.size && 'size', g.price && 'price', g.material && 'fabric', g.madeIn && 'origin', g.care && 'care'].filter(Boolean);
       set(got.length ? `<b>✨ Read from the tag:</b> ${got.join(', ')}. <span class="muted">Double-check below.</span>` : 'Couldn’t read much from that photo. Try closer, with good light.');
       const d = $('#' + p + 'Care', root)?.closest('details'); if (d) d.open = true;
     } catch (e) { set(`<span style="color:var(--danger)">${esc(e.message || e)}</span>`); }
@@ -1878,7 +1940,7 @@ ${desc}`;
         j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error((j.error && j.error.message) || `Couldn\u2019t make the picture (HTTP ${r.status})`);
         const img = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
-        if (!img) throw new Error(j.candidates?.[0]?.finishReason === 'SAFETY' || j.promptFeedback?.blockReason ? 'The service declined this photo. Try a different photo of her.' : 'No image came back. Try again.');
+        if (!img) throw new Error(j.candidates?.[0]?.finishReason === 'SAFETY' || j.promptFeedback?.blockReason ? 'The service declined this photo. Try a different photo.' : 'No image came back. Try again.');
         const d = img.inlineData || img.inline_data; return b64ToBlob(d.data, d.mimeType || d.mime_type || 'image/png');
       }
       const fd = new FormData();
@@ -1924,7 +1986,7 @@ function openVirtualSheet(vid) {
     }
   });
 }
-/* ---------- Virtual selfie studio: build a look, pick her photo, see it on her ---------- */
+/* ---------- Virtual selfie studio: build a look, pick your photo, see it on you ---------- */
 const VS_SLOTS = [['top', 'Top'], ['bottom', 'Bottom'], ['dress', 'Dress'], ['outer', 'Layer'], ['shoes', 'Shoes'], ['bag', 'Bag'], ['acc', 'Accessories']];
 const vsState = () => (S.vs = S.vs || { picks: {}, meId: null, outfitId: null, date: null, result: null, busy: false, err: '' });
 function vsIds() { const v = vsState(); return VS_SLOTS.flatMap(([k]) => v.picks[k] || []).filter(itemById); }
@@ -1952,17 +2014,17 @@ function renderVirtualGallery() {
     <div class="row" style="margin-top:10px"><button class="btn" id="vsAgain" style="flex:1">Try again</button><button class="btn primary" id="vsSave" style="flex:1">Save</button></div>
     <div class="row" style="margin-top:8px"><button class="btn accent" id="vsWear" style="flex:1">Save + ${v.date && v.date !== todayStr() ? 'plan for ' + fmtDate(v.date, { month: 'short', day: 'numeric' }) : 'wear today'}</button></div>
     <button class="linkbtn" id="vsBack" style="margin-top:8px">‹ Change the outfit</button>` : `
-    <div class="vsec"><div class="row"><b style="flex:1">1. Her photo</b></div>
-      <div class="mini" style="margin-top:8px">${S.me.map(id => `<button class="thumb mephoto ${id === v.meId ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button>`).join('')}
+    <div class="vsec"><div class="row"><b style="flex:1">1. Your photo</b></div>
+      <div class="mini" style="margin-top:8px">${S.me.map(id => `<span class="mewrap"><button class="thumb mephoto ${id === v.meId ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button><button class="mex" data-rmme="${id}" aria-label="Delete photo">×</button></span>`).join('')}
         <button class="thumb mephoto vadd" id="vsCam" aria-label="Take a photo">${ICON.camera.replace('<svg', '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"')}</button>
         <button class="thumb mephoto vadd" id="vsLib" aria-label="Choose a photo">${ICON.photos.replace('<svg', '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"')}</button></div>
-      ${S.me.length ? '' : '<p class="small muted" style="margin:8px 0 0">Full-length, facing the camera, good light. One good photo works for every outfit.</p>'}</div>
+      <p class="small muted" style="margin:8px 0 0">${S.me.length ? 'Tap a photo to use it, × to delete it. Add another with the camera or Photos.' : 'Add a full-length photo: facing the camera, good light. One good photo works for every outfit.'}</p></div>
     <div class="vsec"><div class="row"><b style="flex:1">2. The outfit</b>${S.outfits.length ? '<button class="linkbtn" id="vsFromOutfit">Use a saved outfit</button>' : ''}</div>
       <div style="margin-top:6px">${VS_SLOTS.map(slotHTML).join('')}</div>
       ${ids.length ? `<div class="row" style="margin-top:4px"><button class="linkbtn" id="vsClear" style="color:var(--muted)">Clear all</button><span class="spacer"></span>${ids.length > 6 ? '<span class="small muted">Only the first 6 pieces are used</span>' : ''}</div>` : ''}</div>
     ${v.err ? `<div class="aibar" style="color:var(--danger)">${esc(v.err)}</div>` : ''}
-    <button class="btn primary block" id="vsGo" ${ready && v.meId && ids.length && !v.busy ? '' : 'disabled'}>${v.busy ? '<span class="spin"></span> Dressing her up… up to a minute' : '✨ See it on me'}</button>
-    ${ready ? `<p class="small muted" style="margin-top:8px">Sends her photo and these pieces to ${TryOn.cfg().provider === 'google' ? 'Google' : 'OpenAI'} to make the picture.</p>` : ''}`) +
+    <button class="btn primary block" id="vsGo" ${ready && v.meId && ids.length && !v.busy ? '' : 'disabled'}>${v.busy ? '<span class="spin"></span> Dressing you up… up to a minute' : '✨ See it on me'}</button>
+    ${ready ? `<p class="small muted" style="margin-top:8px">Sends your photo and these pieces to ${TryOn.cfg().provider === 'google' ? 'Google' : 'OpenAI'} to make the picture.</p>` : ''}`) +
     (S.tryons.length ? `<h2 class="sec" style="margin-top:22px">Saved <span class="n">${S.tryons.length}</span></h2><div class="grid">${S.tryons.map(x => `<button class="card vcard" data-vs="${x.id}"><img data-img="${x.imgId}" alt=""></button>`).join('')}</div>` : '');
   hydrate($('#main'));
   $('#vsSetup') && ($('#vsSetup').onclick = () => { openPage('settings'); setTimeout(() => $('#tryonSection')?.scrollIntoView({ behavior: 'smooth' }), 120); });
@@ -1985,6 +2047,13 @@ function renderVirtualGallery() {
     return;
   }
   $$('[data-me]').forEach(b => b.onclick = () => { v.meId = b.dataset.me; render(); });
+  $$('[data-rmme]').forEach(b => b.onclick = async e => {
+    e.stopPropagation(); const id = b.dataset.rmme;
+    if (!await confirmSheet('Delete this photo?', 'Delete', true)) return;
+    S.me = S.me.filter(x => x !== id); await saveMe();
+    if (!S.tryons.some(t => t.meId === id)) await deleteImage(id);
+    if (v.meId === id) v.meId = S.me[0] || null; render();
+  });
   const addMe = files => (async () => { if (!files.length) return; const c = await blobToCanvas(files[0], 1600); const id = await saveImage(await canvasToBlob(c, 'image/jpeg', 0.88)); S.me.unshift(id); await saveMe(); v.meId = id; render(); })();
   $('#vsCam').onclick = () => filePicker({ capture: 'user' }).then(addMe);
   $('#vsLib').onclick = () => filePicker().then(addMe);
@@ -2030,15 +2099,14 @@ async function runVS() {
 function tryOnSettingsHTML() {
   const t = S.tryon || {};
   return `<div class="setgroup" id="tryonSection"><h2>✨ Virtual selfies</h2>
-    <p class="small muted" style="margin:-4px 0 10px;line-height:1.45">Shows outfits on her own photo. Claude can't make images, so this uses OpenAI or Google Gemini, with its own key (an OpenAI key works for both this and the Stylist). Each picture costs more than a stylist answer, roughly cents rather than fractions of a cent. Her photo is sent to that service only when she taps Create.</p>
+    <p class="small muted" style="margin:-4px 0 10px;line-height:1.45">Shows outfits on your own photo. Claude can't make images, so this uses OpenAI or Google Gemini, with its own key (an OpenAI key works for both this and the Stylist). Each picture costs more than a stylist answer, roughly cents rather than fractions of a cent. Your photo is sent to that service only when you tap Create.</p>
     <div class="seg" style="margin-bottom:12px"><button data-tp="openai" class="${(t.provider || 'openai') === 'openai' ? 'on' : ''}">OpenAI</button><button data-tp="google" class="${t.provider === 'google' ? 'on' : ''}">Google Gemini</button></div>
     <label class="field"><span>API key</span><input id="toKey" type="password" autocomplete="off" value="${esc(t.key || '')}" placeholder="${t.provider === 'google' ? 'AIza…' : 'sk-…'}"></label>
     <p class="small muted" style="margin:-6px 0 10px" id="toWhere"></p>
     <button class="btn block" id="toConnect">${TryOn.ready() ? 'Reconnect' : 'Connect'}</button>
     <p class="small" id="toStatus" style="margin:8px 0">${TryOn.ready() ? `<span style="color:var(--ok)">● Connected</span> <span class="muted">· ${esc(t.model)}</span>` : ''}</p>
     ${t.models?.length ? `<label class="field"><span>Image model</span><select id="toModel">${t.models.map(m => `<option ${m === t.model ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>` : ''}
-    <div class="field"><span>Her photos</span><div class="mini">${S.me.map(id => `<span class="thumb mephoto"><img data-img="${id}" alt=""><button class="x" data-rmme="${id}">×</button></span>`).join('')}<button class="thumb" id="setAddMe" style="font-size:26px;color:var(--accent)">+</button></div>
-    <p class="small muted" style="margin-top:6px">Full-length, facing the camera, good light, fitted clothes.</p></div></div>`;
+    <p class="small muted" style="margin-top:4px">Your photos are added and removed right on the Virtual selfie page.</p></div>`;
 }
 function wireTryOnSettings() {
   let prov = S.tryon?.provider || 'openai';
@@ -2057,8 +2125,6 @@ function wireTryOnSettings() {
     } catch (e) { st.innerHTML = `<span style="color:var(--danger)">${esc(e.message || e)}</span>`; }
   };
   $('#toModel') && ($('#toModel').onchange = async e => { S.tryon.model = e.target.value; await saveTryOnCfg(); });
-  $('#setAddMe').onclick = async () => { if (await addMePhoto()) { render(); setTimeout(() => $('#tryonSection')?.scrollIntoView(), 50); } };
-  $$('[data-rmme]').forEach(b => b.onclick = async () => { if (!await confirmSheet('Remove this photo?', 'Remove', true)) return; S.me = S.me.filter(x => x !== b.dataset.rmme); await saveMe(); if (!S.tryons.some(v => v.meId === b.dataset.rmme)) await deleteImage(b.dataset.rmme); render(); });
 }
 
 /* ============ multiple photos per item, AI clean-up, stock photo finder ============ */
@@ -2157,7 +2223,7 @@ function openStockFinder(it, onDone) {
       const rec = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800);
       const results = await AI.findStock(it, c);
       if (!$('#sfBody', el)) return;
-      if (!results.length) { $('#sfBody', el).innerHTML = '<div class="empty" style="padding:24px 10px">No match found online. That’s common for vintage or older pieces. Her own photo works fine.</div>'; return; }
+      if (!results.length) { $('#sfBody', el).innerHTML = '<div class="empty" style="padding:24px 10px">No match found online. That’s common for vintage or older pieces. Your own photo works fine.</div>'; return; }
       $('#sfBody', el).innerHTML = results.map((x, i) => `<div class="stock">
         ${x.imageUrl ? `<img src="${esc(x.imageUrl)}" referrerpolicy="no-referrer" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'No preview'}))">` : '<div class="noimg">No preview</div>'}
         <div class="stock-m"><b>${esc(x.title || 'Product')}</b><span class="small muted">${[x.store, x.price].filter(Boolean).map(esc).join(' · ')}</span>
@@ -2242,13 +2308,13 @@ const svgIcon = k => `<svg viewBox="0 0 24 24">${ICONS[k] || ''}</svg>`;
 const PAGES = {
   closet: { label: 'Closet', desc: () => `${S.items.length} piece${S.items.length === 1 ? '' : 's'}, sorted by section`, render: () => renderCloset() },
   outfits: { label: 'Outfits', desc: () => `${S.outfits.length} saved outfit${S.outfits.length === 1 ? '' : 's'}`, render: () => renderOutfits() },
-  stylist: { label: 'Stylist', desc: () => 'Ask for outfit ideas from her closet', render: () => renderStylist() },
-  today: { label: 'Today', desc: () => 'Log what she wore today', render: () => renderToday() },
-  calendar: { label: 'Calendar', desc: () => 'Every day she’s logged or planned', render: () => renderMonth() },
+  stylist: { label: 'Stylist', desc: () => 'Ask for outfit ideas from your closet', render: () => renderStylist() },
+  today: { label: 'Today', desc: () => 'Log what you wore today', render: () => renderToday() },
+  calendar: { label: 'Calendar', desc: () => 'Every day you’ve logged or planned', render: () => renderMonth() },
   collections: { label: 'Collections', desc: () => `${S.collections.length || 'No'} collection${S.collections.length === 1 ? '' : 's'} · capsules and packing lists`, render: () => S.sub ? renderCollection(S.sub.slice(4)) : renderCollections() },
-  insights: { label: 'Insights', desc: () => 'Stats on what she owns and wears', render: () => renderInsights() },
-  wishlist: { label: 'Wishlist', desc: () => `${S.wishes.length || 'Nothing'} saved · things she’s thinking of buying`, render: () => renderWishlist() },
-  tryons: { label: 'Virtual selfie', short: 'Selfie', desc: () => `Build a look and see it on her · ${S.tryons.length} saved`, render: () => renderVirtualGallery() },
+  insights: { label: 'Insights', desc: () => 'Stats on what you own and wear', render: () => renderInsights() },
+  wishlist: { label: 'Wishlist', desc: () => `${S.wishes.length || 'Nothing'} saved · things you’re thinking of buying`, render: () => renderWishlist() },
+  tryons: { label: 'Virtual selfie', short: 'Selfie', desc: () => `Build a look and see it on you · ${S.tryons.length} saved`, render: () => renderVirtualGallery() },
   settings: { label: 'Settings', desc: () => `Tab bar, sections, AI${AI.ready() ? ' (connected)' : ''}, backups`, render: () => renderSettings() }
 };
 const DEFAULT_TABS = ['closet', 'outfits', 'tryons', 'calendar'];
@@ -2305,14 +2371,102 @@ function editTabsSheet() {
 }
 /* Small ⓘ buttons that explain a feature. */
 const INFO = {
-  mirror: ['Mirror selfie', 'A real photo of what she actually wore that day: a mirror selfie, or any photo from her camera roll. Together they make her outfit journal.'],
-  tryon: ['Virtual selfie', 'An AI-made picture of her wearing pieces from her closet, built from a saved photo of her. Use it to preview a look before wearing it. It’s an approximation of fit and drape. A mirror selfie is the opposite: a real photo of what she actually wore.'],
-  cpw: ['Cost per wear', 'What she paid for a piece divided by how many times she’s logged wearing it. The more she wears something, the lower it goes. Only pieces with a price and at least one wear count.'],
-  vintage: ['Vintage', 'Pieces made 20 or more years ago, based on the Decade field (the 2000s and earlier). AI guesses the decade when she adds a piece; she can correct it.'],
-  utilization: ['Closet in use', 'The share of her pieces (not archived) she’s logged wearing in the chosen period.']
+  mirror: ['Mirror selfie', 'A real photo of what you actually wore that day: a mirror selfie, or any photo from your camera roll. Together they make your outfit journal.'],
+  tryon: ['Virtual selfie', 'An AI-made picture of you wearing pieces from your closet, built from a saved photo of you. Use it to preview a look before wearing it. It’s an approximation of fit and drape. A mirror selfie is the opposite: a real photo of what you actually wore.'],
+  cpw: ['Cost per wear', 'What you paid for a piece divided by how many times you’ve logged wearing it. The more you wear something, the lower it goes. Only pieces with a price and at least one wear count.'],
+  vintage: ['Vintage', 'Pieces made 20 or more years ago, based on the Decade field (the 2000s and earlier). AI guesses the decade when you add a piece; you can correct it.'],
+  utilization: ['Closet in use', 'The share of your pieces (not archived) you’ve logged wearing in the chosen period.']
 };
 const infoBtn = k => `<button class="info" data-info="${k}" aria-label="What is this?">i</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-info]'); if (!b) return; e.stopPropagation(); e.preventDefault(); const [t, d] = INFO[b.dataset.info] || ['', '']; openSheet(`<h3>${esc(t)}</h3><p style="line-height:1.55;margin-top:0">${esc(d)}</p>`); }, true);
+
+/* ============ full-screen photo viewer: pinch to zoom, drag to pan, double-tap ============ */
+function openViewer(src) {
+  if (!src) return;
+  const v = document.createElement('div'); v.className = 'viewer'; v.style.zIndex = ++zTop;
+  v.innerHTML = `<img alt="" draggable="false"><button class="vx">Done</button><div class="vhint">Pinch or double-tap to zoom</div>`;
+  const img = v.querySelector('img'); img.src = src; document.body.appendChild(v);
+  requestAnimationFrame(() => v.classList.add('open'));
+  let sc = 1, tx = 0, ty = 0, closeDy = 0;
+  const apply = (anim) => { img.style.transition = anim ? 'transform .2s' : 'none'; img.style.transform = `translate(${tx}px, ${ty + closeDy}px) scale(${sc})`; v.style.background = `rgba(10,8,6,${Math.max(.35, .96 - closeDy / 600)})`; };
+  const clamp = () => { if (sc <= 1) { sc = 1; tx = 0; ty = 0; return; } const r = img.getBoundingClientRect(), bw = r.width / sc, bh = r.height / sc; const mx = Math.max(0, (bw * sc - innerWidth) / 2), my = Math.max(0, (bh * sc - innerHeight) / 2); tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty)); };
+  const close = () => { v.classList.remove('open'); setTimeout(() => v.remove(), 200); };
+  v.querySelector('.vx').onclick = close;
+  const pts = new Map(); let g = null, lastTap = 0;
+  const start = () => { const p = [...pts.values()]; g = { sc, tx, ty, p: p.map(q => ({ ...q })) }; if (p.length === 2) { g.d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y); g.mx = (p[0].x + p[1].x) / 2; g.my = (p[0].y + p[1].y) / 2; } };
+  img.addEventListener('pointerdown', e => { e.preventDefault(); try { img.setPointerCapture(e.pointerId); } catch (_) { } pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); start(); });
+  img.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const p = [...pts.values()];
+    if (p.length >= 2 && g.d) {
+      const d = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y), mx = (p[0].x + p[1].x) / 2, my = (p[0].y + p[1].y) / 2;
+      sc = Math.max(1, Math.min(6, g.sc * d / g.d));
+      const cx = g.mx - innerWidth / 2, cy = g.my - innerHeight / 2;  // zoom around the pinch point
+      tx = cx - (cx - g.tx) * sc / g.sc + (mx - g.mx); ty = cy - (cy - g.ty) * sc / g.sc + (my - g.my);
+    } else if (p.length === 1 && g.p.length === 1) {
+      const dx = p[0].x - g.p[0].x, dy = p[0].y - g.p[0].y;
+      if (g.sc > 1) { tx = g.tx + dx; ty = g.ty + dy; } else closeDy = Math.max(0, dy);
+    }
+    apply(false);
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (!pts.size) {
+      if (closeDy > 110) return close();
+      const moved = g && g.p.length === 1 && Math.hypot(e.clientX - g.p[0].x, e.clientY - g.p[0].y) < 10;
+      closeDy = 0;
+      if (moved && Date.now() - lastTap < 300) { if (sc > 1) { sc = 1; tx = ty = 0; } else { sc = 2.5; tx = -(e.clientX - innerWidth / 2) * 1.5; ty = -(e.clientY - innerHeight / 2) * 1.5; } lastTap = 0; }
+      else if (moved) lastTap = Date.now();
+      clamp(); apply(true);
+    }
+    start();
+  };
+  img.addEventListener('pointerup', end); img.addEventListener('pointercancel', end);
+}
+document.addEventListener('click', e => {
+  const im = e.target.closest('img.big-img, img.selfie, .vresult img, img.tagthumb, .stock > img');
+  if (!im || !im.src || im.closest('#maker')) return;
+  e.preventDefault(); e.stopPropagation(); openViewer(im.currentSrc || im.src);
+}, true);
+
+/* ============ predictive suggestions for brand, store, fabric, color, size… ============ */
+const SUGGEST = {
+  brand: ['Zara', 'H&M', 'Uniqlo', 'Gap', 'Old Navy', 'Banana Republic', 'J.Crew', 'Madewell', "Levi's", 'Nike', 'Adidas', 'New Balance', 'Converse', 'Vans', 'Puma', 'Reebok', 'Under Armour', 'Champion', 'Lululemon', 'Athleta', 'Alo Yoga', 'Vuori', 'Gymshark', 'Aritzia', 'Anthropologie', 'Free People', 'Urban Outfitters', 'Abercrombie & Fitch', 'Hollister', 'American Eagle', 'Aerie', 'Everlane', 'Reformation', 'Mango', 'COS', '& Other Stories', 'Ann Taylor', 'LOFT', 'Express', 'Talbots', "Chico's", 'Eileen Fisher', 'Vince', 'Theory', 'Calvin Klein', 'Ralph Lauren', 'Polo Ralph Lauren', 'Tommy Hilfiger', 'Lacoste', 'Guess', 'Lucky Brand', 'Wrangler', 'Lee', 'Carhartt', 'Dickies', 'Patagonia', 'The North Face', 'Columbia', "Arc'teryx", 'L.L.Bean', 'Coach', 'Michael Kors', 'Kate Spade', 'Tory Burch', 'Steve Madden', 'Sam Edelman', 'Dr. Martens', 'Birkenstock', 'UGG', 'Hoka', 'On', 'Skims', 'Spanx', 'Agolde', 'Mother', 'Citizens of Humanity', 'Frame', 'AG Jeans', 'Shein', 'Forever 21', 'Target', 'A New Day', 'Universal Thread', 'Wild Fable', 'Goodfellow & Co', 'Gucci', 'Prada', 'Louis Vuitton', 'Chanel', 'Burberry', 'Saint Laurent', 'Hermès', 'Dior', 'Fendi', 'Versace', 'Balenciaga', 'Supreme', 'Stüssy', 'Carhartt WIP', 'Nautica', 'Columbia Sportswear', 'Brooks Brothers', 'Bonobos', 'Todd Snyder', 'Rag & Bone', 'Ted Baker', 'Hugo Boss', 'Armani Exchange', 'Diesel', 'True Religion', 'Rock Revival', 'Ariat', 'Tecovas', 'Lucchese', 'Justin Boots'],
+  store: ['Goodwill', 'Salvation Army', 'Savers', 'Value Village', 'Buffalo Exchange', "Plato's Closet", 'Crossroads Trading', 'Thrift store', 'Vintage shop', 'Estate sale', 'Garage sale', 'Consignment shop', 'Boutique', 'Outlet', 'Gift', 'Hand-me-down', 'The RealReal', 'ThredUp', 'Poshmark', 'eBay', 'Depop', 'Mercari', 'Vinted', 'Etsy', 'Facebook Marketplace', 'Amazon', 'Target', 'Walmart', 'Costco', 'Nordstrom', 'Nordstrom Rack', "Macy's", "Kohl's", 'TJ Maxx', 'Marshalls', 'Ross', 'Burlington', 'Saks Fifth Avenue', "Bloomingdale's", 'Neiman Marcus', "Dillard's", 'JCPenney', 'Old Navy', 'Gap', 'Zara', 'H&M', 'Uniqlo', 'Anthropologie', 'Urban Outfitters', 'Madewell', 'J.Crew', 'Banana Republic', 'Lululemon', 'Nike', 'Revolve', 'ASOS', 'Shein', 'Abercrombie & Fitch', 'Free People', 'Aritzia', 'Academy Sports', "Dick's Sporting Goods", 'REI', 'Boot Barn', 'Cavender\'s', 'DSW', 'Famous Footwear', 'Foot Locker'],
+  material: ['100% cotton', 'Cotton blend', 'Organic cotton', 'Denim', 'Linen', 'Linen blend', 'Wool', 'Merino wool', 'Wool blend', 'Cashmere', 'Silk', 'Satin', 'Polyester', 'Nylon', 'Spandex', 'Elastane', 'Viscose', 'Rayon', 'Modal', 'Lyocell', 'Tencel', 'Acrylic', 'Leather', 'Faux leather', 'Suede', 'Velvet', 'Corduroy', 'Tweed', 'Chiffon', 'Lace', 'Fleece', 'Jersey knit', 'French terry', 'Mohair', 'Alpaca', 'Canvas', 'Rubber', 'Down', 'Sherpa', 'Faux fur'],
+  color: ['Black', 'White', 'Ivory', 'Cream', 'Beige', 'Tan', 'Camel', 'Brown', 'Chocolate', 'Gray', 'Charcoal', 'Heather gray', 'Navy', 'Blue', 'Light blue', 'Denim blue', 'Teal', 'Turquoise', 'Green', 'Olive', 'Sage', 'Emerald', 'Forest green', 'Yellow', 'Mustard', 'Orange', 'Rust', 'Coral', 'Red', 'Burgundy', 'Pink', 'Blush', 'Hot pink', 'Purple', 'Lavender', 'Gold', 'Silver', 'Multicolor', 'Black and white'],
+  size: ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'One size', '0', '2', '4', '6', '8', '10', '12', '14', '16', '18', '20', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '36', '38', '40', '42', '30x30', '30x32', '32x30', '32x32', '34x32', '36x32', '5', '5.5', '6.5', '7', '7.5', '8.5', '9', '9.5', '10.5', '11', '11.5', '13', 'Petite', 'Tall', 'Plus'],
+  madeIn: ['USA', 'China', 'Vietnam', 'Bangladesh', 'India', 'Indonesia', 'Cambodia', 'Sri Lanka', 'Pakistan', 'Turkey', 'Italy', 'Portugal', 'Spain', 'France', 'Mexico', 'Guatemala', 'Honduras', 'Peru', 'Japan', 'South Korea', 'Taiwan', 'Thailand', 'Canada', 'United Kingdom'],
+  era: ['Modern', 'Vintage', 'Y2K', '90s', '80s', '70s', '60s', '50s', 'Minimalist', 'Classic', 'Preppy', 'Boho', 'Streetwear', 'Western', 'Athleisure', 'Workwear', 'Grunge', 'Romantic']
+};
+function ownValues(k) {
+  const m = new Map(), add = v => { v = String(v || '').trim(); if (!v) return; const key = v.toLowerCase(), r = m.get(key) || { v, n: 0 }; r.n++; m.set(key, r); };
+  S.items.forEach(it => add(it[k])); if (k === 'store') S.wishes.forEach(w => add(w.store));
+  return [...m.values()].sort((a, b) => b.n - a.n).map(r => r.v);
+}
+function suggestionsFor(k, q) {
+  q = q.trim().toLowerCase();
+  const own = ownValues(k), ownSet = new Set(own.map(v => v.toLowerCase()));
+  const all = [...own.map(v => ({ v, own: 1 })), ...(SUGGEST[k] || []).filter(v => !ownSet.has(v.toLowerCase())).map(v => ({ v, own: 0 }))];
+  if (!q) return all.filter(x => x.own).slice(0, 6);
+  const score = x => { const v = x.v.toLowerCase(); if (v === q) return -1; if (v.startsWith(q)) return 3 + x.own * 2; if (v.split(/[\s&'.-]+/).some(w => w.startsWith(q))) return 2 + x.own * 2; if (v.includes(q)) return 1 + x.own; return 0; };
+  return all.map(x => ({ ...x, s: score(x) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 6);
+}
+function showSuggest(inp) {
+  const k = inp.dataset.sug; let box = inp.parentElement.querySelector('.sugbox');
+  const list = suggestionsFor(k, inp.value);
+  if (!list.length) { box?.remove(); return; }
+  if (!box) { box = document.createElement('div'); box.className = 'sugbox'; inp.insertAdjacentElement('afterend', box); }
+  const q = inp.value.trim();
+  const hl = v => { const i = q ? v.toLowerCase().indexOf(q.toLowerCase()) : -1; return i < 0 ? esc(v) : esc(v.slice(0, i)) + '<b>' + esc(v.slice(i, i + q.length)) + '</b>' + esc(v.slice(i + q.length)); };
+  box.innerHTML = list.map(x => `<button type="button" class="sug ${x.own ? 'own' : ''}" data-v="${esc(x.v)}">${x.own ? '<span class="sugdot"></span>' : ''}${hl(x.v)}</button>`).join('');
+  $$('.sug', box).forEach(b => b.addEventListener('pointerdown', e => {
+    e.preventDefault(); inp.value = b.dataset.v; box.remove();
+    inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  }));
+}
+document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[data-sug]')) showSuggest(e.target); });
+document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[data-sug]')) showSuggest(e.target); });
+document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input[data-sug]')) { const box = e.target.parentElement.querySelector('.sugbox'); setTimeout(() => box?.remove(), 120); } });
 
 /* ============ swipe from the left edge to go back ============ */
 function goBack() {
@@ -2338,6 +2492,7 @@ function goBack() {
   await Store.init();
   await loadAll();
   render();
+  if ((S.thumbV || 1) < 2 && S.outfits.length) { (async () => { for (const o of S.outfits) { try { await renderOutfitThumb(o); } catch (e) { } } S.thumbV = 2; await savePrefs(); render(); })(); } else if (!S.thumbV || S.thumbV < 2) { S.thumbV = 2; savePrefs(); }
   try { if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
 })();
 </script>
