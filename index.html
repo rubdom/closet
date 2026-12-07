@@ -277,6 +277,16 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   hanger: '<svg viewBox="0 0 24 24"><path d="M12 5a2 2 0 1 1 2 2c-1 0-2 .7-2 1.6v.4l8.4 5.2c1 .6.6 2.3-.6 2.3H4.2c-1.2 0-1.6-1.7-.6-2.3L12 9"/></svg>'
 };
+/* Shows a spinner on a button while slow work runs, so the app never looks frozen. */
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 40)));
+async function busy(btn, text, fn) {
+  if (!btn || btn.dataset.busy) return;
+  btn.dataset.busy = '1'; const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${text}`;
+  $$('button', btn.closest('.sheet,main,#maker') || document).forEach(b => { if (b !== btn && !b.disabled && b.closest('.row') === btn.closest('.row')) { b.disabled = true; b.dataset.relock = '1'; } });
+  await nextPaint();
+  try { return await fn(); }
+  finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = html; delete btn.dataset.busy; } $$('[data-relock]').forEach(b => { b.disabled = false; delete b.dataset.relock; }); }
+}
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2200); }
 
 /* ============ storage (IndexedDB, with in-memory fallback) ============ */
@@ -759,7 +769,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
   $('#edSave', el).onclick = async () => {
     if (!cur) return;
     if (!item && !cat) { toast('Pick a section first'); $('#edCats', el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    const btn = $('#edSave', el); btn.disabled = true;
+    const btn = $('#edSave', el); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…'; await nextPaint();
     try {
       const blob = await finalBlob(cur);
       if (item) {
@@ -777,7 +787,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
       if (prefill && prefill._wishId) await deleteWish(prefill._wishId);
       next();
     } catch (e) { toast('Couldn’t save: ' + (e.message || e)); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.textContent = 'Save'; }
   };
   load();
 }
@@ -1964,12 +1974,12 @@ function renderVirtualGallery() {
       const rec = { id: uid(), imgId, itemIds: ids, outfitId: v.outfitId, meId: v.meId, created: Date.now() };
       await Store.put('tryons', rec); S.tryons.unshift(rec); v.result = null; return rec;
     };
-    $('#vsSave').onclick = async () => { const rec = await save(); if (v.date) { const d = getDay(v.date); d.virtualId = rec.imgId; await saveDay(d); } toast('Virtual selfie saved'); render(); };
-    $('#vsWear').onclick = async () => {
+    $('#vsSave').onclick = e => busy(e.currentTarget, 'Saving…', async () => { const rec = await save(); if (v.date) { const d = getDay(v.date); d.virtualId = rec.imgId; await saveDay(d); } toast('Virtual selfie saved'); render(); });
+    $('#vsWear').onclick = e => busy(e.currentTarget, 'Saving…', async () => {
       const rec = await save(), date = v.date || todayStr(), d = getDay(date); d.virtualId = rec.imgId;
       if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId; else { const o = await createOutfitFromIds('', ids); d.outfitId = o.id; }
       await saveDay(d); toast(date === todayStr() ? 'Saved and logged for today' : 'Saved and planned'); render();
-    };
+    });
     $('#vsAgain').onclick = () => { v.result = null; runVS(); };
     $('#vsBack').onclick = () => { v.result = null; render(); };
     return;
@@ -2060,9 +2070,11 @@ async function setMainPhoto(it, id) {
   it.imgId = id; try { it.ar = await imgDims(id); } catch (e) { }
   await saveItem(it); await refreshOutfitThumbsFor(it.id);
 }
-async function addPhotoToItem(it, blob, makeMain = false) {
-  const c = await blobToCanvas(blob, 1200);
-  const id = await saveImage(await finalBlob(transparencyRatio(c) > 0.01 ? cropToAlpha(c) : c));
+async function addPhotoToItem(it, src, makeMain = false) {
+  let c = src instanceof HTMLCanvasElement ? src : await blobToCanvas(src, 1200);
+  if (!(src instanceof HTMLCanvasElement) && transparencyRatio(c) > 0.01) c = cropToAlpha(c);
+  await nextPaint();
+  const id = await saveImage(await finalBlob(c));
   it.photos = [...photosOf(it), id];
   if (makeMain) await setMainPhoto(it, id); else await saveItem(it);
   return id;
@@ -2090,10 +2102,12 @@ TryOn.edit = async function (images, prompt) {
   return b64ToBlob(b, 'image/png');
 };
 /* Pulls just the garment out of a photo (e.g. someone wearing it) as a clean product shot, then cuts it out. */
-async function extractGarment(canvas, hint = '') {
+async function extractGarment(canvas, hint = '', onStage = null) {
   const prompt = `Extract only the ${hint || 'main clothing item'} from this photo and present it as a clean e-commerce product photo: the garment by itself, front view, laid flat or on an invisible mannequin, centered, filling most of the frame, on a pure white (#FFFFFF) background with no shadow. Keep its exact color, pattern, print, graphics, fabric texture, shape, length and details. No person, no skin, no hanger, no other items, no text added.`;
   const blob = await TryOn.edit([canvasToB64(canvas, 1280)], prompt);
   const c = await blobToCanvas(blob, 1200);
+  if (onStage) onStage('Almost done: cleaning up the edges…');
+  await nextPaint();
   return removeBackground(c, 16);
 }
 /* AI web search for the product's stock photo. */
@@ -2150,7 +2164,7 @@ function openStockFinder(it, onDone) {
           <span class="pill" style="align-self:flex-start;margin:4px 0">${x.match === 'exact' ? 'Exact match' : 'Similar'}</span>
           <div class="row" style="gap:6px;flex-wrap:wrap">${x.imageUrl ? `<button class="hbtn primary" data-use="${i}">Use photo</button>` : ''}${/^https?:/.test(x.pageUrl || '') ? `<a class="hbtn" href="${esc(x.pageUrl)}" target="_blank" rel="noopener">Open page ↗</a>` : ''}</div></div></div>`).join('');
       $$('[data-use]', el).forEach(b => b.onclick = async () => {
-        const x = results[+b.dataset.use]; b.disabled = true; b.textContent = 'Adding…';
+        const x = results[+b.dataset.use]; b.disabled = true; b.innerHTML = '<span class="spin"></span> Adding…';
         try { const blob = await fetchImageBlob(x.imageUrl); await addPhotoToItem(it, blob, true); toast('Added and set as the main photo'); api.close(); }
         catch (e) { b.disabled = false; b.textContent = 'Use photo'; toast('That store blocks direct saving. Tap “Open page”, copy the picture, then paste it here.'); }
       });
@@ -2173,7 +2187,7 @@ function wireItemPhotos(el, it, reopen) {
       ${photosOf(it).length > 1 ? '<button class="opt" data-a="del" style="color:var(--danger)">Remove photo</button>' : ''}</div>`, {
       onMount(api) {
         const a = k => $(`[data-a=${k}]`, api.el);
-        a('main') && (a('main').onclick = async () => { await setMainPhoto(it, id); api.close(); toast('Main photo changed'); reopen(); });
+        a('main') && (a('main').onclick = e => busy(e.currentTarget, 'Updating…', async () => { await setMainPhoto(it, id); api.close(); toast('Main photo changed'); reopen(); }));
         a('cut').onclick = async () => { api.close(); $$('.sheet-wrap').forEach(w => w._close && w._close()); const rec = await Store.get('images', id); openEditor([new Blob([rec.buf], { type: rec.type })], { item: it, photoId: id }); };
         a('clean') && (a('clean').onclick = () => { api.close(); cleanPhoto(it, id, reopen); });
         a('del') && (a('del').onclick = async () => {
@@ -2200,13 +2214,13 @@ async function cleanPhoto(it, id, reopen) {
   const api = openSheet(`<h3>✨ Just the clothing</h3><div class="aibar" id="cpMsg"><span class="spin"></span> Pulling the ${esc(it.name || catName(it.cat).toLowerCase())} out of the photo… up to a minute.</div><div id="cpRes"></div>`, { closeLabel: 'Cancel' });
   try {
     const rec = await Store.get('images', id); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 1280);
-    const out = await extractGarment(c, [it.color, it.name || catName(it.cat)].filter(Boolean).join(' '));
+    const out = await extractGarment(c, [it.color, it.name || catName(it.cat)].filter(Boolean).join(' '), t => { if (!api.closed) $('#cpMsg', api.el).innerHTML = `<span class="spin"></span> ${t}`; });
     if (api.closed) return;
     $('#cpMsg', api.el).innerHTML = 'Here’s the cleaned-up photo. AI-made, so check that it matches the real piece.';
     const box = $('#cpRes', api.el); box.innerHTML = '<div class="preview checker" style="margin:10px 0"></div><div class="row"><button class="btn" id="cpAdd" style="flex:1">Add as extra</button><button class="btn primary" id="cpMain" style="flex:1">Use as main</button></div>';
     $('.preview', box).appendChild(out);
-    const save = async main => { const blob = await finalBlob(out); await addPhotoToItem(it, blob, main); api.close(); toast(main ? 'Set as the main photo' : 'Photo added'); reopen(); };
-    $('#cpAdd', api.el).onclick = () => save(false); $('#cpMain', api.el).onclick = () => save(true);
+    const save = async main => { await addPhotoToItem(it, out, main); api.close(); toast(main ? 'Set as the main photo' : 'Photo added'); reopen(); };
+    $('#cpAdd', api.el).onclick = e => busy(e.currentTarget, 'Saving…', () => save(false)); $('#cpMain', api.el).onclick = e => busy(e.currentTarget, 'Saving…', () => save(true));
   } catch (e) { if (!api.closed) $('#cpMsg', api.el).innerHTML = `<span style="color:var(--danger)">${esc(e.message || e)}</span>`; }
 }
 
