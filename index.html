@@ -973,9 +973,10 @@ function openMaker({ outfit = null, startWith = [], forDate = null, onSaved = nu
   const close = () => { window.removeEventListener('resize', fit); root.remove(); };
   function addItem(id) {
     const it = itemById(id); if (!it) return;
-    const n = o.items.length, ar = it.ar || 1;
-    let w = Math.min(0.55, 0.5 / Math.max(ar, 0.6));
-    o.items.push({ itemId: id, x: 0.5 + ((n % 3) - 1) * 0.12, y: 0.42 + (Math.floor(n / 3) % 3) * 0.1, w, rot: 0, flip: false });
+    if (!o.manual) { o.items = autoLayout([...o.items.map(p => p.itemId), id]); sel = -1; return draw(); }
+    const pos = { top: [.36, .3], bottom: [.36, .66], dress: [.36, .5], outer: [.78, .32], shoes: [.79, .86], bag: [.79, .62], acc: [.79, .14] }[slotFor(it)] || [.5, .5];
+    const h = realH(it), w = Math.min(.6, widthFor(it, h));
+    o.items.push({ itemId: id, x: pos[0], y: pos[1], w, rot: 0, flip: false });
     sel = o.items.length - 1; draw();
   }
   function draw() {
@@ -987,10 +988,10 @@ function openMaker({ outfit = null, startWith = [], forDate = null, onSaved = nu
   function placeOne(i) { const p = o.items[i], el = C.querySelector(`[data-k="${i}"]`); if (!el) return; el.style.left = p.x * 100 + '%'; el.style.top = p.y * 100 + '%'; el.style.width = p.w * 100 + '%'; el.style.transform = `translate(-50%,-50%) rotate(${p.rot || 0}deg) scaleX(${p.flip ? -1 : 1})`; }
   function drawTools() {
     const T = $('#mkTools', root);
-    if (sel < 0) { T.innerHTML = (o.items.length > 1 ? '<button data-auto>Auto-arrange</button>' : '') + BGS.map(b => `<button class="swatch ${o.bg === b ? 'on' : ''}" data-bg="${b}" style="background:${b}" aria-label="background"></button>`).join(''); $$('[data-bg]', T).forEach(b => b.onclick = () => { o.bg = b.dataset.bg; draw(); }); $('[data-auto]', T) && ($('[data-auto]', T).onclick = () => { o.items = autoLayout(o.items.map(x => x.itemId)); sel = -1; draw(); }); return; }
+    if (sel < 0) { T.innerHTML = (o.items.length > 1 ? '<button data-auto>Auto-arrange</button>' : '') + BGS.map(b => `<button class="swatch ${o.bg === b ? 'on' : ''}" data-bg="${b}" style="background:${b}" aria-label="background"></button>`).join(''); $$('[data-bg]', T).forEach(b => b.onclick = () => { o.bg = b.dataset.bg; draw(); }); $('[data-auto]', T) && ($('[data-auto]', T).onclick = () => { o.manual = false; o.items = autoLayout(o.items.map(x => x.itemId)); sel = -1; draw(); }); return; }
     T.innerHTML = `<button data-t="back">Back</button><button data-t="front">Front</button><button data-t="smaller">−</button><button data-t="bigger">+</button><button data-t="flip">Flip</button><button data-t="del" style="color:var(--danger)">Remove</button>`;
     $$('[data-t]', T).forEach(b => b.onclick = () => {
-      const p = o.items[sel]; const t = b.dataset.t;
+      const p = o.items[sel]; const t = b.dataset.t; o.manual = true;
       if (t === 'front') { o.items.splice(sel, 1); o.items.push(p); sel = o.items.length - 1; }
       else if (t === 'back') { o.items.splice(sel, 1); o.items.unshift(p); sel = 0; }
       else if (t === 'bigger') p.w = Math.min(1.5, p.w * 1.12);
@@ -1039,6 +1040,7 @@ function openMaker({ outfit = null, startWith = [], forDate = null, onSaved = nu
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (!g || sel < 0) return;
     const p = o.items[sel], pts = [...ptrs.values()];
+    if (pts.some((q, i) => g.pts[i] && Math.hypot(q.x - g.pts[i].x, q.y - g.pts[i].y) > 5)) o.manual = true;
     if (pts.length === 1 && g.pts.length === 1) { p.x = g.x + (pts[0].x - g.pts[0].x) / g.r.width; p.y = g.y + (pts[0].y - g.pts[0].y) / g.r.height; }
     else if (pts.length >= 2 && g.dist) {
       const [a, b] = pts, dist = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
@@ -1586,29 +1588,53 @@ function slotFor(it) {
   if (/top|shirt|blouse|sweater|knit|tee|sweatshirt|tank|bodysuit/.test(n)) return 'top';
   return 'acc';
 }
-/* Flat-lay collage: main pieces in a left column (top over bottom, or a dress), extras stacked on the right. */
+/* Real-world size of a piece, as a share of a full outfit's height, so a hat never comes out bigger than a shirt. */
+function realH(it) {
+  const n = (catName(it.cat) + ' ' + (it.name || '') + ' ' + (it.tags || []).join(' ')).toLowerCase(), ar = it.ar || 1, s = slotFor(it);
+  if (/\b(hat|cap|beanie|beret|fedora|visor|bucket)\b/.test(n)) return .13;
+  if (/(sunglass|glasses)/.test(n)) return .05;
+  if (/(earring|ring\b|bracelet|necklace|watch|jewel)/.test(n)) return .08;
+  if (/\bbelt\b/.test(n)) return .05;
+  if (/scarf/.test(n)) return .24;
+  if (s === 'shoes') return .13;
+  if (s === 'bag') return /(clutch|wallet)/.test(n) ? .1 : .2;
+  if (s === 'dress') return ar > 1.8 ? .7 : .5;
+  if (s === 'bottom') return ar > 1.6 ? .56 : ar > 1.05 ? .33 : .24;
+  if (s === 'outer') return ar > 1.5 ? .52 : .4;
+  if (s === 'top') return .34;
+  return .12;
+}
+const widthFor = (it, h) => h * 1.25 / (it.ar || 1);   // board is 4:5
+const isHat = it => /\b(hat|cap|beanie|beret|fedora|visor|bucket)\b/.test((catName(it.cat) + ' ' + (it.name || '')).toLowerCase());
+/* Flat-lay board: top over bottom (or a dress) in the main column at true relative size; hat, layer, bag, shoes and accessories in a side column. */
 function autoLayout(ids) {
   const items = ids.map(itemById).filter(Boolean);
   const by = {}; items.forEach(it => { const k = slotFor(it); (by[k] = by[k] || []).push(it); });
-  let left = [...(by.top || []).slice(0, 1), ...(by.dress || []).slice(0, 1), ...(by.bottom || []).slice(0, 1)];
-  let right = [...(by.top || []).slice(1), ...(by.outer || []), ...(by.acc || []), ...(by.bag || []), ...(by.bottom || []).slice(1), ...(by.dress || []).slice(1), ...(by.shoes || [])];
-  if (!left.length) { left = right.splice(0, 1); }
-  if (by.dress && by.top && !by.bottom) { /* dress plus top: keep both on the left */ }
-  const weight = it => ({ top: 1, outer: 1.2, dress: 2, bottom: 1.3, shoes: .7, bag: .8, acc: .55 })[slotFor(it)] || .8;
-  const column = (list, cx, colW) => {
-    const total = list.reduce((s, it) => s + weight(it), 0) || 1, gap = 0.02;
-    let y = 0.04; const avail = 0.92 - gap * (list.length - 1);
-    return list.map(it => {
-      const hBox = avail * weight(it) / total, ar = it.ar || 1;
-      const w = Math.min(colW, hBox * 1.25 / ar);           // fit inside the box (board is 4:5)
-      const p = { itemId: it.id, x: cx, y: y + hBox / 2, w: Math.max(.08, w), rot: 0, flip: false };
-      y += hBox + gap; return p;
-    });
-  };
-  const placed = right.length ? [...column(left, .33, .56), ...column(right, .78, .36)] : column(left, .5, .7);
-  // draw order: bags and layers behind, then bottoms, tops, shoes, accessories in front
+  const main = [];
+  if (by.top?.length) main.push(by.top[0]); else if (by.outer?.length && !by.dress?.length) main.push(by.outer.shift());
+  if (by.dress?.length) main.push(by.dress[0]); else if (by.bottom?.length) main.push(by.bottom[0]);
+  const used = new Set(main.map(i => i.id));
+  const rest = items.filter(i => !used.has(i.id));
+  const side = [...rest.filter(isHat), ...rest.filter(i => slotFor(i) === 'outer'), ...rest.filter(i => slotFor(i) === 'top' || slotFor(i) === 'bottom' || slotFor(i) === 'dress'), ...rest.filter(i => slotFor(i) === 'acc' && !isHat(i)), ...rest.filter(i => slotFor(i) === 'bag'), ...rest.filter(i => slotFor(i) === 'shoes')];
+  const out = [];
+  const place = (it, x, yTop, maxW) => { let h = realH(it), w = widthFor(it, h); if (w > maxW) { w = maxW; h = w * (it.ar || 1) / 1.25; } out.push({ itemId: it.id, x, y: yTop + h / 2, w, rot: 0, flip: false }); return h; };
+  const mainX = side.length ? .36 : .5, sideX = .79;
+  const mainH = main.reduce((s, it) => s + realH(it), 0) - (main.length > 1 ? .03 : 0);
+  let y = .5 - mainH / 2;
+  main.forEach((it, i) => { y += place(it, mainX, y, side.length ? .6 : .75) - (i === 0 && main.length > 1 ? .03 : 0); });
+  // side column: hats at the top, shoes at the bottom (lined up with the main column), everything else in between
+  const gap = .035, top0 = .5 - mainH / 2, bot0 = .5 + mainH / 2;
+  const hats = side.filter(isHat), shoes = side.filter(i => slotFor(i) === 'shoes'), mid = side.filter(i => !isHat(i) && slotFor(i) !== 'shoes');
+  const sideH = side.reduce((s, it) => s + realH(it), 0) + gap * Math.max(0, side.length - 1);
+  if (sideH > mainH || !main.length) { let ys = .5 - sideH / 2; side.forEach(it => { ys += place(it, sideX, ys, .38) + gap; }); }
+  else {
+    let ys = top0; hats.forEach(it => { ys += place(it, sideX, ys, .38) + gap; });
+    let yb = bot0; [...shoes].reverse().forEach(it => { const h = realH(it); place(it, sideX, yb - h, .38); yb -= h + gap; });
+    const midH = mid.reduce((s, it) => s + realH(it), 0) + gap * Math.max(0, mid.length - 1);
+    let ym = Math.max(ys, (ys + yb) / 2 - midH / 2); mid.forEach(it => { ym += place(it, sideX, ym, .38) + gap; });
+  }
   const order = ['bag', 'outer', 'bottom', 'dress', 'top', 'shoes', 'acc'];
-  return placed.sort((a, b) => order.indexOf(slotFor(itemById(a.itemId))) - order.indexOf(slotFor(itemById(b.itemId))));
+  return out.sort((a, b) => order.indexOf(slotFor(itemById(a.itemId))) - order.indexOf(slotFor(itemById(b.itemId))));
 }
 async function createOutfitFromIds(name, ids) {
   const o = { id: uid(), name: name || `Outfit ${S.outfits.length + 1}`, items: autoLayout(ids), bg: '#ffffff', created: Date.now(), thumbId: null };
@@ -2509,7 +2535,7 @@ function goBack() {
   await Store.init();
   await loadAll();
   render();
-  if ((S.thumbV || 1) < 2 && S.outfits.length) { (async () => { for (const o of S.outfits) { try { await renderOutfitThumb(o); } catch (e) { } } S.thumbV = 2; await savePrefs(); render(); })(); } else if (!S.thumbV || S.thumbV < 2) { S.thumbV = 2; savePrefs(); }
+  if ((S.thumbV || 1) < 3 && S.outfits.length) { (async () => { for (const o of S.outfits) { try { if (!o.manual) { o.items = autoLayout(o.items.map(p => p.itemId)); await saveOutfit(o); } await renderOutfitThumb(o); } catch (e) { } } S.thumbV = 3; await savePrefs(); render(); })(); } else if ((S.thumbV || 1) < 3) { S.thumbV = 3; savePrefs(); }
   try { if ('serviceWorker' in navigator && window.top === window && location.protocol === 'https:' && !/claude|anthropic/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { }
 })();
 </script>
