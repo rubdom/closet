@@ -264,6 +264,9 @@ img.big-img,img.selfie,.vresult img,img.tagthumb{cursor:zoom-in}
 .sugdot{width:6px;height:6px;border-radius:3px;background:var(--accent)}
 .bubimgs{align-self:flex-end;display:flex;gap:6px}
 .bubimgs img{width:110px;height:140px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
+.nameinput{flex:1;min-width:0;font:inherit;font-family:var(--serif);font-size:20px;font-weight:600;border:0;border-bottom:1.5px dashed var(--line);background:transparent;padding:4px 0;color:var(--ink)}
+.nameinput:focus{outline:none;border-bottom-color:var(--accent)}
+#vDate{opacity:0;height:1px;position:absolute}
 </style>
 </head>
 <body>
@@ -702,13 +705,14 @@ function fillDetailFields(root, p, g) {
 /* ---------- item editor (new items queue, or re-editing a photo) ---------- */
 function openEditor(sources, { item = null, prefill = null, photoId = null } = {}) {
   let idx = 0, orig = null, cur = null, tol = 30, cat = item ? item.cat : (S.closetCat !== 'all' && S.closetCat !== 'unsorted' && S.closetCat !== 'archived' ? S.closetCat : S.lastCat);
-  let saved = 0, guess = null, loadToken = 0, edTag = null;
+  let saved = 0, guess = null, loadToken = 0, edTag = null, extras = [];
   const total = sources.length;
   const aiOn = AI.ready() && !item;
   const api = openSheet(`<div class="sheet-head"><h3>${item ? 'Edit photo' : 'New item'}</h3><span class="muted small" id="edCount"></span></div>
     <div class="preview checker" id="edPrev"><div class="busy">Loading…</div></div>
     <div class="row" style="margin:12px 0 4px"><button class="btn" id="edBg" style="flex:1">Remove background</button><button class="btn" id="edUndo" hidden>Original</button></div>
     ${TryOn.ready() ? '<button class="btn block" id="edClean" style="margin-top:8px">✨ Just the clothing (for photos of someone wearing it)</button>' : ''}
+    ${item ? '' : `<div class="row" style="margin-top:8px">${AI.ready() ? '<button class="btn" id="edFind" style="flex:1">✨ Find stock photo</button>' : ''}<button class="btn" id="edAddPh" style="flex:1">+ More photos</button></div><div class="mini" id="edExtras" style="margin-top:8px"></div>`}
     <div class="hint" id="edLift" style="margin-top:8px"><b>Cleanest cutout:</b> open this photo in the Photos app, touch and hold the clothing until it lifts off, tap <b>Copy</b>, then <button class="linkbtn" id="edPaste">paste it here</button>.</div>
     <div id="edTolWrap" hidden><div class="row small muted" style="margin-top:4px"><span>Gentle</span><span class="spacer"></span><span>Strong</span></div><input type="range" id="edTol" min="8" max="70" value="30"></div>
     ${item ? '' : `<div id="edAi" class="aibar" ${aiOn ? '' : 'hidden'}></div>
@@ -740,7 +744,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
   let userPickedCat = false;
   $$('#edCats [data-c]', el).forEach(b => b.addEventListener('click', () => { userPickedCat = true; }));
   async function load() {
-    const token = ++loadToken; guess = null; userPickedCat = false; edTag = null;
+    const token = ++loadToken; guess = null; userPickedCat = false; edTag = null; extras = []; paintExtras();
     $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Remove background';
     $('#edCount', el).textContent = total > 1 ? `${idx + 1} of ${total}` : '';
     $('#edPrev', el).innerHTML = '<div class="busy">Loading…</div>';
@@ -762,6 +766,18 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
     $('#edUndo', el).hidden = false; $('#edTolWrap', el).hidden = false; $('#edBg', el).textContent = 'Try again';
   }
   $('#edBg', el).onclick = runBg;
+  function paintExtras() { const b = $('#edExtras', el); if (!b) return; b.innerHTML = extras.map(id => `<span class="thumb"><img data-img="${id}" alt=""><button class="x" data-rmx="${id}">×</button></span>`).join(''); hydrate(b); $$('[data-rmx]', b).forEach(x => x.onclick = async () => { extras = extras.filter(i => i !== x.dataset.rmx); await deleteImage(x.dataset.rmx); paintExtras(); }); }
+  $('#edAddPh', el) && ($('#edAddPh', el).onclick = () => filePicker({ multiple: true }).then(async files => { for (const f of files) { const c = await blobToCanvas(f, 1200); extras.push(await saveImage(await finalBlob(c))); } paintExtras(); }));
+  $('#edFind', el) && ($('#edFind', el).onclick = () => {
+    if (!cur) return;
+    const tmp = Object.assign(readDetailFields(el, 'ed'), { cat: cat || (S.cats[0] || {}).id });
+    openStockFinder(tmp, null, { canvas: cur, onPick: async blob => {
+      extras.unshift(await saveImage(await finalBlob(cur)));          // keep her own photo as an extra
+      let c = await blobToCanvas(blob, 1200); if (transparencyRatio(c) > 0.01) c = cropToAlpha(c);
+      orig = cur = c; show(cur); paintExtras();
+      $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Remove background';
+    } });
+  });
   $('#edClean', el) && ($('#edClean', el).onclick = async () => {
     const b = $('#edClean', el); b.disabled = true;
     $('#edPrev', el).insertAdjacentHTML('beforeend', '<div class="busy"><span class="spin"></span>&nbsp;Pulling out the clothing… up to a minute</div>');
@@ -781,7 +797,7 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
   };
   $('#edTol', el).onchange = e => { tol = +e.target.value; runBg(); };
   $('#edUndo', el).onclick = () => { cur = orig; show(cur); $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Remove background'; };
-  function next() { if (edTag && !justSaved) deleteImage(edTag); justSaved = false; idx++; if (idx >= total) api.close(); else load(); }
+  function next() { if (!justSaved) { if (edTag) deleteImage(edTag); extras.forEach(deleteImage); } justSaved = false; idx++; if (idx >= total) api.close(); else load(); }
   let justSaved = false;
   $('#edSkip', el) && ($('#edSkip', el).onclick = next);
   $('#edSave', el).onclick = async () => {
@@ -800,7 +816,9 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
       const it = Object.assign({ id: uid(), imgId: await saveImage(blob), ar: cur.height / cur.width, cat, notes: '', status: 'active', created: Date.now(), aiTagged: !!guess }, readDetailFields(el, 'ed'));
       if (guess && guess.tags) it.tags = guess.tags;
       if (guess && guess.pattern && !/^solid$/i.test(guess.pattern)) it.tags = [...new Set([...(it.tags || []), String(guess.pattern)])];
-      if (edTag) { it.tagImgId = edTag; justSaved = true; }
+      if (edTag) it.tagImgId = edTag;
+      if (extras.length) it.photos = [it.imgId, ...extras];
+      justSaved = true;
       await saveItem(it); saved++; S.lastCat = cat; savePrefs();
       if (prefill && prefill._wishId) await deleteWish(prefill._wishId);
       next();
@@ -2009,19 +2027,32 @@ function openVirtualSheet(vid) {
   const v = S.tryons.find(x => x.id === vid); if (!v) return;
   const o = v.outfitId && outfitById(v.outfitId);
   openSheet(`<img class="big-img" data-img="${v.imgId}" alt="" style="max-height:62vh;object-fit:contain;background:#fff">
-    <p class="small muted" style="margin:8px 0">${o ? esc(o.name) + ' · ' : ''}${new Date(v.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+    <div class="row" style="margin:10px 0 2px"><input id="vName" class="nameinput" value="${esc(v.name || (o ? o.name : ''))}" placeholder="Name this look"><span class="small muted">${new Date(v.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div>
+    <p class="small muted" style="margin:0 0 8px">Tap the name to rename it.</p>
     <div class="mini" style="margin-bottom:12px">${v.itemIds.map(itemById).filter(Boolean).map(i => `<button class="thumb" data-i="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>
     <button class="btn block" id="vCrit" style="margin-bottom:10px">💬 What does the stylist think?</button>
-    <div class="row"><button class="btn" id="vRedo" style="flex:1">Make another</button><button class="btn accent" id="vWear" style="flex:1">Wear today</button></div>
+    <div class="row"><button class="btn accent" id="vWear" style="flex:1">Wear today</button><button class="btn" id="vPlan" style="flex:1">Wear another day</button></div>
+    <input type="date" id="vDate" style="display:none">
+    <button class="btn block" id="vRedo" style="margin-top:10px">Make another</button>
     <button class="btn danger block" id="vDel" style="margin-top:10px">Delete</button>`, {
     onMount(api) {
       const el = api.el;
       $$('[data-i]', el).forEach(b => b.onclick = () => openItemSheet(b.dataset.i));
       $('#vCrit', el).onclick = () => critiqueLook({ name: v.outfitId && outfitById(v.outfitId)?.name, itemIds: v.itemIds, imageIds: [v.imgId], onBody: true });
       $('#vRedo', el).onclick = () => { api.close(); openTryOn({ itemIds: v.itemIds, outfitId: v.outfitId }); };
-      $('#vWear', el).onclick = async () => { const d = getDay(todayStr()); d.virtualId = v.imgId; if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId; else d.itemIds = [...new Set([...(d.itemIds || []), ...v.itemIds])]; await saveDay(d); api.close(); toast('Logged for today'); render(); };
+      const logOn = async date => {
+        const d = getDay(date); d.virtualId = v.imgId;
+        if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId;
+        else { const no = await createOutfitFromIds(v.name || '', v.itemIds); v.outfitId = no.id; await Store.put('tryons', v); d.outfitId = no.id; }
+        await saveDay(d); api.close(); toast(date === todayStr() ? 'Logged for today' : 'Planned for ' + fmtDate(date)); render();
+      };
+      $('#vWear', el).onclick = e => busy(e.currentTarget, 'Saving…', () => logOn(todayStr()));
+      const di = $('#vDate', el);
+      $('#vPlan', el).onclick = () => { di.value = ymd(new Date(Date.now() + 864e5)); di.min = todayStr(); if (di.showPicker) { try { di.style.display = 'block'; di.showPicker(); return; } catch (e) { } } di.style.cssText = 'display:block;opacity:1;position:static;height:auto;width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line)'; di.focus(); };
+      di.onchange = () => di.value && logOn(di.value);
+      $('#vName', el).onchange = async e => { v.name = e.target.value.trim(); await Store.put('tryons', v); const oo = v.outfitId && outfitById(v.outfitId); if (oo && v.name) { oo.name = v.name; await saveOutfit(oo); } toast('Renamed'); };
       $('#vDel', el).onclick = async () => {
-        if (!await confirmSheet('Delete this try-on?', 'Delete', true)) return;
+        if (!await confirmSheet('Delete this virtual selfie?', 'Delete', true)) return;
         S.tryons = S.tryons.filter(x => x.id !== vid); await Store.del('tryons', vid);
         for (const d of [...S.days.values()]) if (d.virtualId === v.imgId) { d.virtualId = null; await saveDay(d); }
         await deleteImage(v.imgId); api.close(); render();
@@ -2055,7 +2086,8 @@ function renderVirtualGallery() {
     (v.result ? `
     <div class="vresult"><img id="vsRes" alt="Virtual selfie"><span class="vtag">✨ Virtual selfie · AI preview</span></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="vsAgain" style="flex:1">Try again</button><button class="btn primary" id="vsSave" style="flex:1">Save</button></div>
-    <div class="row" style="margin-top:8px"><button class="btn accent" id="vsWear" style="flex:1">Save + ${v.date && v.date !== todayStr() ? 'plan for ' + fmtDate(v.date, { month: 'short', day: 'numeric' }) : 'wear today'}</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn accent" id="vsWear" style="flex:1">Save + ${v.date && v.date !== todayStr() ? 'plan for ' + fmtDate(v.date, { month: 'short', day: 'numeric' }) : 'wear today'}</button><button class="btn" id="vsPlan" style="flex:1">Save + another day</button></div>
+    <input type="date" id="vsDate" style="opacity:0;height:1px;position:absolute">
     <button class="linkbtn" id="vsBack" style="margin-top:8px">‹ Change the outfit</button>` : `
     <div class="vsec"><div class="row"><b style="flex:1">1. Your photo</b></div>
       <div class="mini" style="margin-top:8px">${S.me.map(id => `<span class="mewrap"><button class="thumb mephoto ${id === v.meId ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button><button class="mex" data-rmme="${id}" aria-label="Delete photo">×</button></span>`).join('')}
@@ -2080,11 +2112,15 @@ function renderVirtualGallery() {
       await Store.put('tryons', rec); S.tryons.unshift(rec); v.result = null; return rec;
     };
     $('#vsSave').onclick = e => busy(e.currentTarget, 'Saving…', async () => { const rec = await save(); if (v.date) { const d = getDay(v.date); d.virtualId = rec.imgId; await saveDay(d); } toast('Virtual selfie saved'); render(); });
-    $('#vsWear').onclick = e => busy(e.currentTarget, 'Saving…', async () => {
-      const rec = await save(), date = v.date || todayStr(), d = getDay(date); d.virtualId = rec.imgId;
+    const wearOn = async forced => {
+      const rec = await save(), date = forced || v.date || todayStr(), d = getDay(date); d.virtualId = rec.imgId;
       if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId; else { const o = await createOutfitFromIds('', ids); d.outfitId = o.id; }
-      await saveDay(d); toast(date === todayStr() ? 'Saved and logged for today' : 'Saved and planned'); render();
-    });
+      await saveDay(d); toast(date === todayStr() ? 'Saved and logged for today' : 'Saved and planned for ' + fmtDate(date)); render();
+    };
+    $('#vsWear').onclick = e => busy(e.currentTarget, 'Saving…', () => wearOn(null));
+    const sd = $('#vsDate');
+    $('#vsPlan').onclick = () => { sd.value = ymd(new Date(Date.now() + 864e5)); sd.min = todayStr(); try { if (sd.showPicker) return sd.showPicker(); } catch (e) { } sd.style.cssText = 'display:block;width:100%;margin-top:10px;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line)'; sd.focus(); };
+    sd.onchange = () => sd.value && busy($('#vsPlan'), 'Saving…', () => wearOn(sd.value));
     $('#vsAgain').onclick = () => { v.result = null; runVS(); };
     $('#vsBack').onclick = () => { v.result = null; render(); };
     return;
@@ -2253,17 +2289,18 @@ async function fetchImageBlob(url) {
   const b = await r.blob(); if (!/^image\//.test(b.type) || b.size < 2000) throw new Error('not an image');
   return b;
 }
-function openStockFinder(it, onDone) {
+function openStockFinder(it, onDone, opts = {}) {
+  const usePick = async b => { if (opts.onPick) await opts.onPick(b); else await addPhotoToItem(it, b, true); };
   const api = openSheet(`<div class="sheet-head"><h3>Find a stock photo</h3></div><div id="sfBody"><div class="aibar"><span class="spin"></span> Searching stores for this piece… this can take 20–40 seconds.</div></div>
     <div class="hint" style="margin-top:12px">Found it on a store page? Touch and hold the product picture there, tap <b>Copy</b>, come back and <button class="linkbtn" id="sfPaste">paste it here</button>.</div>`, { full: true, onClose: () => onDone && onDone() });
   const el = api.el;
   $('#sfPaste', el).onclick = async () => {
-    try { const b = await readClipboardImage(); if (!b) return toast('Copy the product picture first'); await addPhotoToItem(it, b, true); toast('Added and set as the main photo'); api.close(); }
+    try { const b = await readClipboardImage(); if (!b) return toast('Copy the product picture first'); await usePick(b); toast('Added and set as the main photo'); api.close(); }
     catch (e) { toast('Couldn’t read the clipboard. Copy the picture again.'); }
   };
   (async () => {
     try {
-      const rec = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800);
+      const c = opts.canvas || await (async () => { const rec = await Store.get('images', it.imgId); return blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800); })();
       const results = await AI.findStock(it, c);
       if (!$('#sfBody', el)) return;
       if (!results.length) { $('#sfBody', el).innerHTML = '<div class="empty" style="padding:24px 10px">No match found online. That’s common for vintage or older pieces. Your own photo works fine.</div>'; return; }
@@ -2274,7 +2311,7 @@ function openStockFinder(it, onDone) {
           <div class="row" style="gap:6px;flex-wrap:wrap">${x.imageUrl ? `<button class="hbtn primary" data-use="${i}">Use photo</button>` : ''}${/^https?:/.test(x.pageUrl || '') ? `<a class="hbtn" href="${esc(x.pageUrl)}" target="_blank" rel="noopener">Open page ↗</a>` : ''}</div></div></div>`).join('');
       $$('[data-use]', el).forEach(b => b.onclick = async () => {
         const x = results[+b.dataset.use]; b.disabled = true; b.innerHTML = '<span class="spin"></span> Adding…';
-        try { const blob = await fetchImageBlob(x.imageUrl); await addPhotoToItem(it, blob, true); toast('Added and set as the main photo'); api.close(); }
+        try { const blob = await fetchImageBlob(x.imageUrl); await usePick(blob); toast('Added and set as the main photo'); api.close(); }
         catch (e) { b.disabled = false; b.textContent = 'Use photo'; toast('That store blocks direct saving. Tap “Open page”, copy the picture, then paste it here.'); }
       });
     } catch (e) { if ($('#sfBody', el)) $('#sfBody', el).innerHTML = `<div class="aibar" style="color:var(--danger)">${esc(e.message || e)}</div>`; }
