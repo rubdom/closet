@@ -646,6 +646,7 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
   const api = openSheet(`<div class="sheet-head"><h3>${item ? 'Edit photo' : 'New item'}</h3><span class="muted small" id="edCount"></span></div>
     <div class="preview checker" id="edPrev"><div class="busy">Loading…</div></div>
     <div class="row" style="margin:12px 0 4px"><button class="btn" id="edBg" style="flex:1">Remove background</button><button class="btn" id="edUndo" hidden>Original</button></div>
+    <div class="hint" id="edLift" style="margin-top:8px"><b>Cleanest cutout:</b> open this photo in the Photos app, touch and hold the clothing until it lifts off, tap <b>Copy</b>, then <button class="linkbtn" id="edPaste">paste it here</button>.</div>
     <div id="edTolWrap" hidden><div class="row small muted" style="margin-top:4px"><span>Gentle</span><span class="spacer"></span><span>Strong</span></div><input type="range" id="edTol" min="8" max="70" value="30"></div>
     ${item ? '' : `<div id="edAi" class="aibar" ${aiOn ? '' : 'hidden'}></div>
     <div class="field" style="margin-top:12px"><span>Section</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="edCats">${S.cats.map(c => `<button class="chip" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
@@ -683,7 +684,8 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
     paintCats();
     try {
       orig = await blobToCanvas(sources[idx]);
-      if (transparencyRatio(orig) > 0.01) { orig = cropToAlpha(orig); $('#edBg', el).textContent = 'Already a cutout ✓'; }
+      $('#edLift', el).hidden = false;
+      if (transparencyRatio(orig) > 0.01) { orig = cropToAlpha(orig); $('#edBg', el).textContent = 'Already a cutout ✓'; $('#edLift', el).hidden = true; }
       cur = orig; show(cur);
       if (AI.cfg().autoTag !== false) runGuess(token); else aiBar(`<button class="linkbtn" id="edGuess">✨ Guess what this is</button>`), $('#edGuess', el) && ($('#edGuess', el).onclick = () => runGuess(loadToken));
     } catch (e) { toast('That photo couldn’t be opened'); next(); }
@@ -695,6 +697,13 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
     $('#edUndo', el).hidden = false; $('#edTolWrap', el).hidden = false; $('#edBg', el).textContent = 'Try again';
   }
   $('#edBg', el).onclick = runBg;
+  $('#edPaste', el).onclick = async () => {
+    try {
+      const b = await readClipboardImage(); if (!b) return toast('Copy the cutout in Photos first');
+      let c = await blobToCanvas(b); if (transparencyRatio(c) > 0.01) c = cropToAlpha(c);
+      orig = cur = c; show(cur); $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Cutout pasted ✓'; $('#edLift', el).hidden = true;
+    } catch (e) { toast('Couldn’t read the clipboard. Copy the cutout again, then tap paste.'); }
+  };
   $('#edTol', el).onchange = e => { tol = +e.target.value; runBg(); };
   $('#edUndo', el).onclick = () => { cur = orig; show(cur); $('#edUndo', el).hidden = true; $('#edTolWrap', el).hidden = true; $('#edBg', el).textContent = 'Remove background'; };
   function next() { if (edTag && !justSaved) deleteImage(edTag); justSaved = false; idx++; if (idx >= total) api.close(); else load(); }
@@ -712,6 +721,7 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
       }
       const it = Object.assign({ id: uid(), imgId: await saveImage(blob), ar: cur.height / cur.width, cat, notes: '', status: 'active', created: Date.now(), aiTagged: !!guess }, readDetailFields(el, 'ed'));
       if (guess && guess.tags) it.tags = guess.tags;
+      if (guess && guess.pattern && !/^solid$/i.test(guess.pattern)) it.tags = [...new Set([...(it.tags || []), String(guess.pattern)])];
       if (edTag) { it.tagImgId = edTag; justSaved = true; }
       await saveItem(it); saved++; S.lastCat = cat; savePrefs();
       if (prefill && prefill._wishId) await deleteWish(prefill._wishId);
@@ -1275,18 +1285,18 @@ const AI = {
     const prompt = `Look at this clothing item from my closet and catalog it. Reply with ONLY a JSON object, no other text:
 {"section": one of ${JSON.stringify(sections)},
  "name": short shopping-style name, 2-5 words (e.g. "Cream silk blouse"),
- "color": main color(s) in plain words,
- "brand": the brand ONLY if a visible logo, label or unmistakable signature design shows it, otherwise "",
+ "color": the garment's main color in plain words: one color, or two if it is truly split evenly (e.g. "navy" or "black and white"). Ignore graphics, prints, logos, text and small trims,
+ "brand": the brand if you can tell from a logo, label, printed text or signature design. If you mention a brand anywhere (including in "name"), it MUST also go here. Otherwise "",
  "brandConfidence": "high" | "medium" | "low",
  "era": era or style period, e.g. "Modern", "Y2K", "1990s vintage", "1970s-inspired",
  "decade": your best guess of the decade it was actually made, one of ["Before 1960","1960s","1970s","1980s","1990s","2000s","2010s","2020s"] (current-looking pieces are "2020s"),
  "material": most likely fabric,
- "pattern": e.g. "solid", "floral", "stripe",
+ "pattern": e.g. "solid", "floral print", "stripe", "graphic print",
  "season": array from ["Spring","Summer","Fall","Winter"],
  "formality": one of "Casual","Smart casual","Business","Dressy","Formal",
  "tags": 3-6 short style words (e.g. "minimalist","boho","preppy"),
  "care": the usual care for this kind of garment and fabric, short plain English, one step per line}`;
-    const out = await this.chat({ system: 'You are an expert fashion cataloguer and vintage clothing appraiser. You are careful and honest: if you are not sure about the brand, leave it empty.', messages: [{ role: 'user', content: [{ type: 'image', mediaType: 'image/jpeg', data }, { type: 'text', text: prompt }] }], model: c.tagModel || c.chatModel, maxTokens: 700 });
+    const out = await this.chat({ system: 'You are an expert fashion cataloguer and vintage clothing appraiser. Be accurate, and use brandConfidence to say how sure you are about the brand.', messages: [{ role: 'user', content: [{ type: 'image', mediaType: 'image/jpeg', data }, { type: 'text', text: prompt }] }], model: c.tagModel || c.chatModel, maxTokens: 700 });
     return parseJSONLoose(out);
   }
 };
@@ -1658,7 +1668,7 @@ function facetVals(it, k) {
   if (k === 'bought') return it.purchased ? [it.purchased.slice(0, 4)] : [];
   if (k === 'season') return it.season || [];
   if (k === 'status') return [(STATUSES.find(s => s[0] === (it.status || 'active')) || [, 'In closet'])[1]];
-  if (k === 'color') return [...new Set((it.color || '').toLowerCase().split(/[,/&+]| and | with /).map(s => s.replace(/\b(light|dark|pale|deep|bright|soft)\b/g, '').trim()).filter(Boolean).map(cap))];
+  if (k === 'color') return [...new Set((it.color || '').toLowerCase().split(/[,/&+]| and | with /).map(s => s.replace(/\b(light|dark|pale|deep|bright|soft)\b/g, '').trim()).filter(Boolean).map(cap))].slice(0, 2);
   if (k === 'material') { const m = (it.material || '').toLowerCase(); const f = FIBERS.filter(x => m.includes(x)); return f.length ? f.map(cap) : (m ? [cap(m.replace(/\d+\s*%/g, '').trim())] : []); }
   const v = String(it[k] || '').trim(); return v ? [k === 'brand' ? v.replace(/\b\w/g, c => c.toUpperCase()) : v] : [];
 }
