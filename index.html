@@ -219,6 +219,12 @@ main.withcomposer{padding-bottom:calc(var(--tab-h) + var(--sb) + 90px)}
 .thumb.mephoto img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:11px}
 .thumb.mephoto.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
 .tagthumb{width:56px;height:56px;border-radius:10px;object-fit:cover;border:1px solid var(--line);flex:none}
+#iPhotos .thumb.mainph{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.stock{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
+.stock>img,.stock>.noimg{width:96px;height:120px;object-fit:contain;background:#fff;border-radius:10px;flex:none}
+.stock .noimg{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);border:1px dashed var(--line)}
+.stock-m{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.stock a.hbtn{text-decoration:none;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -651,7 +657,7 @@ function fillDetailFields(root, p, g) {
 }
 
 /* ---------- item editor (new items queue, or re-editing a photo) ---------- */
-function openEditor(sources, { item = null, prefill = null } = {}) {
+function openEditor(sources, { item = null, prefill = null, photoId = null } = {}) {
   let idx = 0, orig = null, cur = null, tol = 30, cat = item ? item.cat : (S.closetCat !== 'all' && S.closetCat !== 'unsorted' && S.closetCat !== 'archived' ? S.closetCat : S.lastCat);
   let saved = 0, guess = null, loadToken = 0, edTag = null;
   const total = sources.length;
@@ -659,6 +665,7 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
   const api = openSheet(`<div class="sheet-head"><h3>${item ? 'Edit photo' : 'New item'}</h3><span class="muted small" id="edCount"></span></div>
     <div class="preview checker" id="edPrev"><div class="busy">Loading…</div></div>
     <div class="row" style="margin:12px 0 4px"><button class="btn" id="edBg" style="flex:1">Remove background</button><button class="btn" id="edUndo" hidden>Original</button></div>
+    ${TryOn.ready() ? '<button class="btn block" id="edClean" style="margin-top:8px">✨ Just the clothing (for photos of someone wearing it)</button>' : ''}
     <div class="hint" id="edLift" style="margin-top:8px"><b>Cleanest cutout:</b> open this photo in the Photos app, touch and hold the clothing until it lifts off, tap <b>Copy</b>, then <button class="linkbtn" id="edPaste">paste it here</button>.</div>
     <div id="edTolWrap" hidden><div class="row small muted" style="margin-top:4px"><span>Gentle</span><span class="spacer"></span><span>Strong</span></div><input type="range" id="edTol" min="8" max="70" value="30"></div>
     ${item ? '' : `<div id="edAi" class="aibar" ${aiOn ? '' : 'hidden'}></div>
@@ -710,6 +717,16 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
     $('#edUndo', el).hidden = false; $('#edTolWrap', el).hidden = false; $('#edBg', el).textContent = 'Try again';
   }
   $('#edBg', el).onclick = runBg;
+  $('#edClean', el) && ($('#edClean', el).onclick = async () => {
+    const b = $('#edClean', el); b.disabled = true;
+    $('#edPrev', el).insertAdjacentHTML('beforeend', '<div class="busy"><span class="spin"></span>&nbsp;Pulling out the clothing… up to a minute</div>');
+    try {
+      const hint = (cat ? catName(cat).replace(/s$/, '').toLowerCase() : '') || (item ? catName(item.cat).toLowerCase() : '');
+      cur = await extractGarment(orig, hint); show(cur);
+      $('#edUndo', el).hidden = false; $('#edLift', el).hidden = true; $('#edBg', el).textContent = 'Remove background';
+    } catch (e) { show(cur); toast(e.message || String(e)); }
+    b.disabled = false;
+  });
   $('#edPaste', el).onclick = async () => {
     try {
       const b = await readClipboardImage(); if (!b) return toast('Copy the cutout in Photos first');
@@ -729,7 +746,10 @@ function openEditor(sources, { item = null, prefill = null } = {}) {
     try {
       const blob = await finalBlob(cur);
       if (item) {
-        const oldImg = item.imgId; item.imgId = await saveImage(blob); item.ar = cur.height / cur.width; await saveItem(item); await deleteImage(oldImg);
+        const target = photoId || item.imgId, newId = await saveImage(blob);
+        item.photos = photosOf(item).map(p => p === target ? newId : p);
+        if (item.imgId === target) { item.imgId = newId; item.ar = cur.height / cur.width; }
+        await saveItem(item); await deleteImage(target);
         await refreshOutfitThumbsFor(item.id); api.close(); toast('Photo updated'); render(); return;
       }
       const it = Object.assign({ id: uid(), imgId: await saveImage(blob), ar: cur.height / cur.width, cat, notes: '', status: 'active', created: Date.now(), aiTagged: !!guess }, readDetailFields(el, 'ed'));
@@ -753,6 +773,7 @@ function openItemSheet(id) {
   const inOutfits = S.outfits.filter(o => o.items.some(x => x.itemId === id));
   const cpw = it.price ? (w ? money(it.price / w.n) : money(it.price)) : '—';
   openSheet(`<img class="big-img checker" data-img="${it.imgId}" alt="">
+    ${itemPhotosHTML(it)}
     <div class="stats"><div class="stat"><b>${w ? w.n : 0}</b><span>times worn</span></div><div class="stat"><b>${w ? fmtDate(w.last, { month: 'short', day: 'numeric' }) : '—'}</b><span>last worn</span></div><div class="stat"><b>${cpw}</b><span>cost per wear</span></div></div>
     <div class="field"><span>Where is it</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="iStatus">${STATUSES.map(([k, l]) => `<button class="chip ${(it.status || 'active') === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div></div>
     <div class="field"><span>Section</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">${S.cats.map(c => `<button class="chip ${c.id === it.cat ? 'on' : ''}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
@@ -767,6 +788,7 @@ function openItemSheet(id) {
     onMount(api) {
       const el = api.el;
       wireSeasonChips(el, 'i');
+      wireItemPhotos(el, it, () => { api.close(); setTimeout(() => openItemSheet(it.id), 300); });
       $('[data-scantag]', el).onclick = () => scanTagFlow(el, 'i', async id => { const old = it.tagImgId; it.tagImgId = id; await saveItem(it); if (old) await deleteImage(old); });
       $('#iTagThumb', el).onclick = () => it.tagImgId && openSheet(`<img class="big-img" data-img="${it.tagImgId}" alt="Tag" style="max-height:75vh">`);
       $$('[data-c]', el).forEach(b => b.onclick = async () => { it.cat = b.dataset.c; $$('[data-c]', el).forEach(x => x.classList.toggle('on', x === b)); await saveItem(it); });
@@ -801,7 +823,7 @@ function openItemSheet(id) {
 
 async function deleteItem(id, quiet) {
   const it = itemById(id); if (!it) return;
-  S.items = S.items.filter(x => x.id !== id); await Store.del('items', id); await deleteImage(it.imgId); if (it.tagImgId) await deleteImage(it.tagImgId);
+  S.items = S.items.filter(x => x.id !== id); await Store.del('items', id); for (const ph of photosOf(it)) await deleteImage(ph); if (it.tagImgId) await deleteImage(it.tagImgId);
   for (const o of S.outfits.filter(o => o.items.some(x => x.itemId === id))) { o.items = o.items.filter(x => x.itemId !== id); await saveOutfit(o); await renderOutfitThumb(o); }
   for (const d of [...S.days.values()]) if ((d.itemIds || []).includes(id)) { d.itemIds = d.itemIds.filter(x => x !== id); await saveDay(d); }
   if (!quiet) toast('Deleted');
@@ -1949,6 +1971,165 @@ function wireTryOnSettings() {
   $('#toModel') && ($('#toModel').onchange = async e => { S.tryon.model = e.target.value; await saveTryOnCfg(); });
   $('#setAddMe').onclick = async () => { if (await addMePhoto()) { render(); setTimeout(() => $('#tryonSection')?.scrollIntoView(), 50); } };
   $$('[data-rmme]').forEach(b => b.onclick = async () => { if (!await confirmSheet('Remove this photo?', 'Remove', true)) return; S.me = S.me.filter(x => x !== b.dataset.rmme); await saveMe(); if (!S.tryons.some(v => v.meId === b.dataset.rmme)) await deleteImage(b.dataset.rmme); render(); });
+}
+
+/* ============ multiple photos per item, AI clean-up, stock photo finder ============ */
+const photosOf = it => (it.photos && it.photos.length ? it.photos : [it.imgId]).filter(Boolean);
+async function imgDims(id) { const im = await loadImageEl(await imgURL(id)); return im.naturalHeight / im.naturalWidth; }
+async function setMainPhoto(it, id) {
+  if (!it.photos?.length) it.photos = [it.imgId];
+  if (!it.photos.includes(id)) it.photos.push(id);
+  it.imgId = id; try { it.ar = await imgDims(id); } catch (e) { }
+  await saveItem(it); await refreshOutfitThumbsFor(it.id);
+}
+async function addPhotoToItem(it, blob, makeMain = false) {
+  const c = await blobToCanvas(blob, 1200);
+  const id = await saveImage(await finalBlob(transparencyRatio(c) > 0.01 ? cropToAlpha(c) : c));
+  it.photos = [...photosOf(it), id];
+  if (makeMain) await setMainPhoto(it, id); else await saveItem(it);
+  return id;
+}
+/* Generic image-to-image call through the virtual-selfie image service. */
+TryOn.edit = async function (images, prompt) {
+  const c = this.cfg(); let r, j;
+  try {
+    if (c.provider === 'google') {
+      const parts = []; images.forEach((b, i) => parts.push({ text: `Image ${i + 1}:` }, { inline_data: { mime_type: 'image/jpeg', data: b } })); parts.push({ text: prompt });
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': c.key }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }) });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+      const img = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
+      if (!img) throw new Error('No image came back. Try again.');
+      const d = img.inlineData || img.inline_data; return b64ToBlob(d.data, d.mimeType || d.mime_type || 'image/png');
+    }
+    const fd = new FormData(); fd.append('model', c.model); fd.append('prompt', prompt);
+    images.forEach((b, i) => fd.append('image[]', b64ToBlob(b, 'image/jpeg'), `img${i + 1}.jpg`));
+    r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { authorization: 'Bearer ' + c.key }, body: fd });
+    j = await r.json().catch(() => ({}));
+  } catch (e) { if (e.message && !/fetch|load failed|network/i.test(e.message)) throw e; throw new Error('Couldn’t reach the service. Check the internet connection.'); }
+  if (!r.ok) throw new Error((j.error && j.error.message) || `HTTP ${r.status}`);
+  const b = j.data?.[0]?.b64_json; if (!b) throw new Error('No image came back. Try again.');
+  return b64ToBlob(b, 'image/png');
+};
+/* Pulls just the garment out of a photo (e.g. someone wearing it) as a clean product shot, then cuts it out. */
+async function extractGarment(canvas, hint = '') {
+  const prompt = `Extract only the ${hint || 'main clothing item'} from this photo and present it as a clean e-commerce product photo: the garment by itself, front view, laid flat or on an invisible mannequin, centered, filling most of the frame, on a pure white (#FFFFFF) background with no shadow. Keep its exact color, pattern, print, graphics, fabric texture, shape, length and details. No person, no skin, no hanger, no other items, no text added.`;
+  const blob = await TryOn.edit([canvasToB64(canvas, 1280)], prompt);
+  const c = await blobToCanvas(blob, 1200);
+  return removeBackground(c, 16);
+}
+/* AI web search for the product's stock photo. */
+AI.findStock = async function (it, canvas) {
+  const c = this.cfg();
+  const desc = [it.brand, it.name, it.color, catName(it.cat), it.era, it.decade && 'from the ' + it.decade, it.material].filter(Boolean).join(', ');
+  const prompt = `Find this exact clothing item online so I can use the retailer's product photo for my closet app. What I know: ${desc || 'see the photo'}.
+Search the brand's site and retailers first, then resale sites (Poshmark, eBay, Depop, Vinted, The RealReal) if it's older or vintage.
+Reply with ONLY a JSON object at the end:
+{"results":[{"title":"product name","store":"site name","pageUrl":"https://...","imageUrl":"direct image URL if you saw one in the results, else empty","price":"if shown","match":"exact" or "similar"}]}
+Up to 5 results, best first. Only include URLs that actually appeared in your search results; never make up a URL. If nothing is close, return {"results":[]}.`;
+  const data = canvasToB64(canvas, 768);
+  let r, j, text = '';
+  try {
+    if (c.provider === 'anthropic') {
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: c.chatModel, max_tokens: 2500, tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }], messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: prompt }] }] }) });
+      j = await r.json().catch(() => ({}));
+      if (r.ok) text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+    } else {
+      r = await fetch('https://api.openai.com/v1/responses', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + c.key },
+        body: JSON.stringify({ model: c.chatModel, tools: [{ type: 'web_search' }], input: [{ role: 'user', content: [{ type: 'input_image', image_url: `data:image/jpeg;base64,${data}` }, { type: 'input_text', text: prompt }] }] }) });
+      j = await r.json().catch(() => ({}));
+      if (r.ok) text = j.output_text || (j.output || []).filter(o => o.type === 'message').flatMap(o => o.content || []).filter(x => x.type === 'output_text').map(x => x.text).join('');
+    }
+  } catch (e) { throw new Error('Couldn’t reach the AI service. Check the internet connection.'); }
+  if (!r.ok) throw new Error((j && j.error && j.error.message) || `Search failed (HTTP ${r.status})`);
+  const out = parseJSONLoose(text);
+  return (out.results || []).filter(x => /^https?:\/\//.test(x.pageUrl || '') || /^https?:\/\//.test(x.imageUrl || ''));
+};
+async function fetchImageBlob(url) {
+  const r = await fetch(url, { mode: 'cors', referrerPolicy: 'no-referrer' });
+  if (!r.ok) throw new Error('blocked');
+  const b = await r.blob(); if (!/^image\//.test(b.type) || b.size < 2000) throw new Error('not an image');
+  return b;
+}
+function openStockFinder(it, onDone) {
+  const api = openSheet(`<div class="sheet-head"><h3>Find a stock photo</h3></div><div id="sfBody"><div class="aibar"><span class="spin"></span> Searching stores for this piece… this can take 20–40 seconds.</div></div>
+    <div class="hint" style="margin-top:12px">Found it on a store page? Touch and hold the product picture there, tap <b>Copy</b>, come back and <button class="linkbtn" id="sfPaste">paste it here</button>.</div>`, { full: true, onClose: () => onDone && onDone() });
+  const el = api.el;
+  $('#sfPaste', el).onclick = async () => {
+    try { const b = await readClipboardImage(); if (!b) return toast('Copy the product picture first'); await addPhotoToItem(it, b, true); toast('Added and set as the main photo'); api.close(); }
+    catch (e) { toast('Couldn’t read the clipboard. Copy the picture again.'); }
+  };
+  (async () => {
+    try {
+      const rec = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 800);
+      const results = await AI.findStock(it, c);
+      if (!$('#sfBody', el)) return;
+      if (!results.length) { $('#sfBody', el).innerHTML = '<div class="empty" style="padding:24px 10px">No match found online. That’s common for vintage or older pieces. Her own photo works fine.</div>'; return; }
+      $('#sfBody', el).innerHTML = results.map((x, i) => `<div class="stock">
+        ${x.imageUrl ? `<img src="${esc(x.imageUrl)}" referrerpolicy="no-referrer" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'noimg',textContent:'No preview'}))">` : '<div class="noimg">No preview</div>'}
+        <div class="stock-m"><b>${esc(x.title || 'Product')}</b><span class="small muted">${[x.store, x.price].filter(Boolean).map(esc).join(' · ')}</span>
+          <span class="pill" style="align-self:flex-start;margin:4px 0">${x.match === 'exact' ? 'Exact match' : 'Similar'}</span>
+          <div class="row" style="gap:6px;flex-wrap:wrap">${x.imageUrl ? `<button class="hbtn primary" data-use="${i}">Use photo</button>` : ''}${/^https?:/.test(x.pageUrl || '') ? `<a class="hbtn" href="${esc(x.pageUrl)}" target="_blank" rel="noopener">Open page ↗</a>` : ''}</div></div></div>`).join('');
+      $$('[data-use]', el).forEach(b => b.onclick = async () => {
+        const x = results[+b.dataset.use]; b.disabled = true; b.textContent = 'Adding…';
+        try { const blob = await fetchImageBlob(x.imageUrl); await addPhotoToItem(it, blob, true); toast('Added and set as the main photo'); api.close(); }
+        catch (e) { b.disabled = false; b.textContent = 'Use photo'; toast('That store blocks direct saving. Tap “Open page”, copy the picture, then paste it here.'); }
+      });
+    } catch (e) { if ($('#sfBody', el)) $('#sfBody', el).innerHTML = `<div class="aibar" style="color:var(--danger)">${esc(e.message || e)}</div>`; }
+  })();
+}
+function itemPhotosHTML(it) {
+  const ph = photosOf(it);
+  return `<div class="mini" id="iPhotos" style="margin:10px 0 4px">${ph.map(id => `<button class="thumb ${id === it.imgId ? 'mainph' : ''}" data-ph="${id}"><img data-img="${id}" alt=""></button>`).join('')}<button class="thumb" id="iAddPh" aria-label="Add photo" style="font-size:26px;color:var(--accent)">+</button></div>
+    <p class="small muted" style="margin:0 0 6px">${ph.length > 1 ? 'Tap a photo to make it the main one, cut it out, or remove it. The main photo is used in outfits and by the AI.' : 'Add more photos: other angles, the tag, or a store photo.'}</p>
+    <div class="row" style="margin-bottom:6px">${AI.ready() ? '<button class="btn" id="iFind" style="flex:1">✨ Find stock photo</button>' : ''}${TryOn.ready() ? '<button class="btn" id="iClean" style="flex:1">✨ Just the clothing</button>' : ''}</div>`;
+}
+function wireItemPhotos(el, it, reopen) {
+  $$('[data-ph]', el).forEach(b => b.onclick = () => {
+    const id = b.dataset.ph, isMain = id === it.imgId;
+    openSheet(`<img class="big-img checker" data-img="${id}" alt="" style="max-height:50vh;object-fit:contain">
+      <div style="margin-top:12px">${isMain ? '<p class="small muted">This is the main photo.</p>' : '<button class="opt" data-a="main">Use as main photo</button>'}
+      <button class="opt" data-a="cut">Cut out / edit this photo</button>
+      ${TryOn.ready() ? '<button class="opt" data-a="clean">✨ Pull just the clothing out of this photo</button>' : ''}
+      ${photosOf(it).length > 1 ? '<button class="opt" data-a="del" style="color:var(--danger)">Remove photo</button>' : ''}</div>`, {
+      onMount(api) {
+        const a = k => $(`[data-a=${k}]`, api.el);
+        a('main') && (a('main').onclick = async () => { await setMainPhoto(it, id); api.close(); toast('Main photo changed'); reopen(); });
+        a('cut').onclick = async () => { api.close(); $$('.sheet-wrap').forEach(w => w._close && w._close()); const rec = await Store.get('images', id); openEditor([new Blob([rec.buf], { type: rec.type })], { item: it, photoId: id }); };
+        a('clean') && (a('clean').onclick = () => { api.close(); cleanPhoto(it, id, reopen); });
+        a('del') && (a('del').onclick = async () => {
+          if (!await confirmSheet('Remove this photo?', 'Remove', true)) return;
+          it.photos = photosOf(it).filter(x => x !== id);
+          if (it.imgId === id) await setMainPhoto(it, it.photos[0]); else await saveItem(it);
+          await deleteImage(id); api.close(); reopen();
+        });
+      }
+    });
+  });
+  $('#iAddPh', el).onclick = () => openSheet(`<h3>Add a photo</h3><button class="opt" data-a="cam">${ICON.camera}Take a photo</button><button class="opt" data-a="lib">${ICON.photos}Choose from Photos</button><button class="opt" data-a="paste">${ICON.paste}Paste</button>`, {
+    onMount(api) {
+      const add = async files => { if (!files.length) return; api.close(); for (const f of files) await addPhotoToItem(it, f, false); toast('Photo added'); reopen(); };
+      $('[data-a=cam]', api.el).onclick = () => filePicker({ capture: 'environment' }).then(add);
+      $('[data-a=lib]', api.el).onclick = () => filePicker({ multiple: true }).then(add);
+      $('[data-a=paste]', api.el).onclick = async () => { try { const b = await readClipboardImage(); if (!b) return toast('Nothing on the clipboard'); await add([b]); } catch (e) { toast('Couldn’t read the clipboard'); } };
+    }
+  });
+  $('#iFind', el) && ($('#iFind', el).onclick = () => openStockFinder(it, reopen));
+  $('#iClean', el) && ($('#iClean', el).onclick = () => cleanPhoto(it, it.imgId, reopen));
+}
+async function cleanPhoto(it, id, reopen) {
+  const api = openSheet(`<h3>✨ Just the clothing</h3><div class="aibar" id="cpMsg"><span class="spin"></span> Pulling the ${esc(it.name || catName(it.cat).toLowerCase())} out of the photo… up to a minute.</div><div id="cpRes"></div>`, { closeLabel: 'Cancel' });
+  try {
+    const rec = await Store.get('images', id); const c = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 1280);
+    const out = await extractGarment(c, [it.color, it.name || catName(it.cat)].filter(Boolean).join(' '));
+    if (api.closed) return;
+    $('#cpMsg', api.el).innerHTML = 'Here’s the cleaned-up photo. AI-made, so check that it matches the real piece.';
+    const box = $('#cpRes', api.el); box.innerHTML = '<div class="preview checker" style="margin:10px 0"></div><div class="row"><button class="btn" id="cpAdd" style="flex:1">Add as extra</button><button class="btn primary" id="cpMain" style="flex:1">Use as main</button></div>';
+    $('.preview', box).appendChild(out);
+    const save = async main => { const blob = await finalBlob(out); await addPhotoToItem(it, blob, main); api.close(); toast(main ? 'Set as the main photo' : 'Photo added'); reopen(); };
+    $('#cpAdd', api.el).onclick = () => save(false); $('#cpMain', api.el).onclick = () => save(true);
+  } catch (e) { if (!api.closed) $('#cpMsg', api.el).innerHTML = `<span style="color:var(--danger)">${esc(e.message || e)}</span>`; }
 }
 
 /* ============ swipe from the left edge to go back ============ */
