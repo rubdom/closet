@@ -235,6 +235,19 @@ nav.tabs button svg{pointer-events:none}
 .barrow.tap:active{opacity:.6}
 .rowic{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;margin-right:4px}
 .stat span .info{width:14px;height:14px;font-size:9px;vertical-align:0}
+.vsec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.vslot{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.vslot:first-child{border-top:0}
+.vlabel{width:92px;flex:none;font-size:14px;font-weight:600;color:var(--muted)}
+.vslot.filled .vlabel{color:var(--ink)}
+.vpieces{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:1}
+.vpieces .thumb{width:58px;height:58px}
+.vpieces .thumb .x{position:absolute;right:-5px;top:-5px;width:20px;height:20px;border-radius:10px;background:var(--ink);color:#fff;font-size:13px;line-height:20px;text-align:center}
+.thumb.vadd{border-style:dashed;color:var(--accent);font-size:24px;background:transparent}
+.vresult{position:relative;border-radius:18px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.vresult img{width:100%;display:block;max-height:64vh;object-fit:contain}
+.vtag{position:absolute;left:10px;bottom:10px;background:rgba(42,36,32,.75);color:#fff;font-size:12px;padding:4px 9px;border-radius:9px}
+.vcard img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover}
 </style>
 </head>
 <body>
@@ -852,7 +865,7 @@ function openOutfitSheet(id) {
     <img class="big-img" data-img="${o.thumbId}" alt="" style="max-height:46vh;object-fit:contain">
     <div class="mini" style="margin:12px 0">${o.items.map(x => itemById(x.itemId)).filter(Boolean).map(i => `<button class="thumb" data-i="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>
     ${planned.length ? `<p class="small muted" style="margin:0 0 10px">${planned.map(d => (d.date > t ? 'Planned ' : 'Worn ') + fmtDate(d.date, { month: 'short', day: 'numeric' })).join(' · ')}</p>` : ''}
-    ${(() => { const v = S.tryons.filter(x => x.outfitId === id); return v.length ? `<div class="field"><span>✨ AI try-ons</span><div class="mini">${v.map(x => `<button class="thumb" data-vs="${x.id}" style="width:72px;height:90px"><img data-img="${x.imgId}" alt="" style="width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:10px"></button>`).join('')}</div></div>` : ''; })()}
+    ${(() => { const v = S.tryons.filter(x => x.outfitId === id); return v.length ? `<div class="field"><span>✨ Virtual selfies</span><div class="mini">${v.map(x => `<button class="thumb" data-vs="${x.id}" style="width:72px;height:90px"><img data-img="${x.imgId}" alt="" style="width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:10px"></button>`).join('')}</div></div>` : ''; })()}
     <button class="btn block" id="oTry" style="margin-bottom:10px">✨ See it on me</button>
     <div class="row"><button class="btn accent" id="oWear" style="flex:1">Wearing it today</button><button class="btn" id="oPlan" style="flex:1">Plan a day</button></div>
     <input type="date" id="oDate" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px">
@@ -1021,8 +1034,8 @@ function dayEditorHTML(date) {
     ${extra.length ? `<div class="mini">${extra.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""><button class="x" data-rmitem="${i.id}">×</button></span>`).join('')}</div>` : `<p class="small muted" style="margin:0">${o ? 'Shoes, a bag, anything that wasn’t in the outfit.' : 'Or just add the pieces she wore. They’ll count as worn.'}</p>`}</div>`;
   const mirrorCard = future ? '' : `<div class="dcard"><h4>Mirror selfie ${infoBtn('mirror')}<span class="spacer"></span>${d.selfieId ? '<button data-de="selfie">Replace</button>&nbsp;&nbsp;<button data-de="rmselfie" style="color:var(--danger)">Remove</button>' : ''}</h4>
     ${d.selfieId ? `<img class="selfie" data-img="${d.selfieId}" alt="">` : `<button class="addbox" data-de="selfie">${ICON.camera}${date === t ? 'Snap today’s look' : 'Add a photo from that day'}</button>`}</div>`;
-  const tryCard = d.virtualId ? `<div class="dcard"><h4>✨ AI try-on ${infoBtn('tryon')}<span class="spacer"></span><button data-de="tryon">Redo</button>&nbsp;&nbsp;<button data-de="rmvirtual" style="color:var(--danger)">Remove</button></h4><img class="selfie" data-img="${d.virtualId}" alt=""><p class="small muted" style="margin:6px 0 0">AI preview, not a real photo.</p></div>`
-    : hasLook ? `<div class="trybar"><button class="linkbtn" data-de="tryon">✨ Preview it on her with AI try-on</button> ${infoBtn('tryon')}</div>` : '';
+  const tryCard = d.virtualId ? `<div class="dcard"><h4>✨ Virtual selfie ${infoBtn('tryon')}<span class="spacer"></span><button data-de="tryon">Redo</button>&nbsp;&nbsp;<button data-de="rmvirtual" style="color:var(--danger)">Remove</button></h4><img class="selfie" data-img="${d.virtualId}" alt=""><p class="small muted" style="margin:6px 0 0">AI preview, not a real photo.</p></div>`
+    : hasLook ? `<div class="trybar"><button class="linkbtn" data-de="tryon">✨ See it on her (virtual selfie)</button> ${infoBtn('tryon')}</div>` : '';
   const noteCard = `<div class="dcard"><h4>Note</h4><textarea data-de="note" style="width:100%;border:0;background:transparent;font:inherit;font-size:16px;min-height:44px;resize:vertical;padding:0;color:var(--ink)" placeholder="${future ? 'Where is she going?' : 'How did it feel? Where did she wear it?'}">${esc(d.note)}</textarea></div>`;
   return future ? outfitCard + piecesCard + tryCard + noteCard : outfitCard + piecesCard + mirrorCard + tryCard + noteCard;
 }
@@ -1105,7 +1118,7 @@ function renderMonth() {
     let img = '';
     if (rec) {
       const selfie = rec.selfieId || rec.virtualId, oth = o?.thumbId, vOnly = !rec.selfieId && rec.virtualId;
-      if (S.calMode === 'selfie') img = selfie ? `<img data-img="${selfie}" alt="">${vOnly ? '<span class="vbadge" title="AI try-on">✨</span>' : ''}` : oth ? `<img class="fit" data-img="${oth}" alt="">` : '';
+      if (S.calMode === 'selfie') img = selfie ? `<img data-img="${selfie}" alt="">${vOnly ? '<span class="vbadge" title="Virtual selfie">✨</span>' : ''}` : oth ? `<img class="fit" data-img="${oth}" alt="">` : '';
       else img = oth ? `<img class="fit" data-img="${oth}" alt="">` : selfie ? `<img data-img="${selfie}" alt="">` : '';
       if (!img && (rec.itemIds?.length || rec.note)) img = '<span class="dot"></span>';
     }
@@ -1853,7 +1866,7 @@ ${desc}`;
         parts.push({ text: prompt });
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(c.model)}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': c.key }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }) });
         j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error((j.error && j.error.message) || `Try-on failed (HTTP ${r.status})`);
+        if (!r.ok) throw new Error((j.error && j.error.message) || `Couldn\u2019t make the picture (HTTP ${r.status})`);
         const img = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data);
         if (!img) throw new Error(j.candidates?.[0]?.finishReason === 'SAFETY' || j.promptFeedback?.blockReason ? 'The service declined this photo. Try a different photo of her.' : 'No image came back. Try again.');
         const d = img.inlineData || img.inline_data; return b64ToBlob(d.data, d.mimeType || d.mime_type || 'image/png');
@@ -1865,7 +1878,7 @@ ${desc}`;
       r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { authorization: 'Bearer ' + c.key }, body: fd });
       j = await r.json().catch(() => ({}));
     } catch (e) { if (e.message && !/fetch|load failed|network/i.test(e.message)) throw e; throw new Error('Couldn’t reach the service. Check the internet connection.'); }
-    if (!r.ok) throw new Error((j.error && j.error.message) || `Try-on failed (HTTP ${r.status})`);
+    if (!r.ok) throw new Error((j.error && j.error.message) || `Couldn\u2019t make the picture (HTTP ${r.status})`);
     const b = j.data?.[0]?.b64_json; if (!b) throw new Error('No image came back. Try again.');
     return b64ToBlob(b, 'image/png');
   }
@@ -1878,70 +1891,6 @@ async function addMePhoto() {
   const c = await blobToCanvas(f[0], 1600);
   const id = await saveImage(await canvasToBlob(c, 'image/jpeg', 0.88));
   S.me.unshift(id); await saveMe(); return id;
-}
-function openTryOn({ itemIds, outfitId = null, date = null, title = '', onDone = null }) {
-  if (!TryOn.ready()) {
-    openSheet(`<h3>✨ AI try-on</h3><p style="line-height:1.5">See an outfit on her before she puts it on. It takes one full-length photo of her and an image AI service (OpenAI or Google Gemini).</p><p class="small muted">Set it up once in Settings → AI try-on.</p><button class="btn primary block" id="goTo">Set it up</button>`, { onMount(api) { $('#goTo', api.el).onclick = () => { $$('.sheet-wrap').forEach(w => w.remove()); $('#maker')?.remove(); openPage('settings'); setTimeout(() => $('#tryonSection')?.scrollIntoView({ behavior: 'smooth' }), 120); }; } });
-    return;
-  }
-  const items = itemIds.map(itemById).filter(Boolean);
-  const order = { outer: 0, top: 1, dress: 2, bottom: 3, shoes: 4, bag: 5, acc: 6 };
-  items.sort((a, b) => order[slotFor(a)] - order[slotFor(b)]);
-  let me = S.me[0] || null, result = null, busy = false;
-  const api = openSheet(`<div class="sheet-head"><h3>${esc(title || (outfitId && outfitById(outfitId)?.name) || 'See it on me')}</h3></div>
-    <div id="toBody"></div>`, { full: true });
-  const el = api.el;
-  const paint = () => {
-    $('#toBody', el).innerHTML = result ? `
-      <img class="big-img" id="toRes" alt="Virtual selfie" style="max-height:62vh;object-fit:contain;background:#fff">
-      <p class="small muted" style="margin:8px 0 12px">AI-made preview. Fit and drape are approximate.</p>
-      <div class="row"><button class="btn" id="toRedo" style="flex:1">Try again</button><button class="btn primary" id="toSave" style="flex:1">Save</button></div>
-      ${date ? '' : '<button class="btn accent block" id="toToday" style="margin-top:10px">Save + wear today</button>'}`
-      : `
-      <div class="field"><span>Her photo</span>
-        <div class="mini">${S.me.map(id => `<button class="thumb mephoto ${id === me ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button>`).join('')}<button class="thumb" id="toAddMe" style="font-size:26px;color:var(--accent)">+</button></div>
-        ${S.me.length ? '' : '<p class="small muted" style="margin-top:8px">Add a full-length photo: standing, facing the camera, good light, fitted clothes. One good photo works for every outfit.</p>'}</div>
-      <div class="field"><span>Wearing (${items.length})</span><div class="mini">${items.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""></span>`).join('')}</div>${items.length > 6 ? '<p class="small muted">Only the first 6 pieces are sent.</p>' : ''}</div>
-      <div class="aibar" id="toMsg"></div>
-      <button class="btn primary block" id="toGo" ${me && items.length ? '' : 'disabled'}>✨ Create try-on</button>
-      <p class="small muted" style="margin-top:8px">Sends her photo and these pieces to ${TryOn.cfg().provider === 'google' ? 'Google' : 'OpenAI'} to make the picture. Usually takes 20–60 seconds.</p>`;
-    hydrate(el);
-    if (result) {
-      $('#toRes', el).src = URL.createObjectURL(result);
-      $('#toRedo', el).onclick = () => { result = null; paint(); run(); };
-      const save = async () => {
-        const imgId = await saveImage(result);
-        const v = { id: uid(), imgId, itemIds: items.map(i => i.id), outfitId, meId: me, created: Date.now() };
-        await Store.put('tryons', v); S.tryons.unshift(v); return v;
-      };
-      $('#toSave', el).onclick = async () => { const v = await save(); if (date) { const d = getDay(date); d.virtualId = v.imgId; await saveDay(d); } api.close(); toast('Try-on saved'); onDone ? onDone() : render(); };
-      $('#toToday', el) && ($('#toToday', el).onclick = async () => {
-        const v = await save(); const d = getDay(todayStr()); d.virtualId = v.imgId;
-        if (outfitId) d.outfitId = outfitId; else d.itemIds = [...new Set([...(d.itemIds || []), ...v.itemIds])];
-        await saveDay(d); api.close(); toast('Saved and logged for today'); render();
-      });
-      return;
-    }
-    $$('[data-me]', el).forEach(b => b.onclick = () => { me = b.dataset.me; paint(); });
-    $('#toAddMe', el).onclick = async () => { const id = await addMePhoto(); if (id) { me = id; paint(); } };
-    $('#toGo', el).onclick = run;
-  };
-  async function run() {
-    if (busy || !me) return; busy = true;
-    const msg = t => { const m = $('#toMsg', el); if (m) m.innerHTML = t; };
-    const go = $('#toGo', el); if (go) go.disabled = true;
-    msg('<span class="spin"></span> Dressing her up… this can take up to a minute.');
-    try {
-      const rec = await Store.get('images', me);
-      const personC = await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 1536);
-      const person = canvasToB64(personC, 1536);
-      const sent = [];
-      for (const it of items.slice(0, 6)) { const r2 = await Store.get('images', it.imgId); const c = await blobToCanvas(new Blob([r2.buf], { type: r2.type }), 768); sent.push(Object.assign({}, it, { _b64: canvasToB64(c, 768) })); }
-      result = await TryOn.generate(person, sent);
-      busy = false; paint();
-    } catch (e) { busy = false; msg(`<span style="color:var(--danger)">${esc(e.message || e)}</span>`); if (go) go.disabled = false; if (!$('#toGo', el)) paint(); }
-  }
-  paint();
 }
 function openVirtualSheet(vid) {
   const v = S.tryons.find(x => x.id === vid); if (!v) return;
@@ -1965,17 +1914,112 @@ function openVirtualSheet(vid) {
     }
   });
 }
-function renderVirtualGallery() {
-  backHeader('AI try-ons');
-  $('#main').innerHTML = (S.tryons.length ? `<div class="grid two">${S.tryons.map(v => `<button class="ocard" data-vs="${v.id}"><div class="th"><img data-img="${v.imgId}" alt=""></div><div class="meta">${esc((v.outfitId && outfitById(v.outfitId)?.name) || 'Outfit preview')}<span>${new Date(v.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span></div></button>`).join('')}</div>`
-    : `<div class="empty"><div class="big">See it on her first</div>Open any outfit (or a stylist suggestion, or a day in the calendar) and tap <b>✨ See it on me</b>. The AI dresses her photo in those pieces.</div>`) +
-    (TryOn.ready() ? '' : '<button class="btn primary block" id="vgSet" style="margin-top:12px">Set up AI try-on</button>');
-  $$('[data-vs]').forEach(b => b.onclick = () => openVirtualSheet(b.dataset.vs));
-  $('#vgSet') && ($('#vgSet').onclick = () => { openPage('settings'); setTimeout(() => $('#tryonSection')?.scrollIntoView({ behavior: 'smooth' }), 120); });
+/* ---------- Virtual selfie studio: build a look, pick her photo, see it on her ---------- */
+const VS_SLOTS = [['top', 'Top'], ['bottom', 'Bottom'], ['dress', 'Dress'], ['outer', 'Layer'], ['shoes', 'Shoes'], ['bag', 'Bag'], ['acc', 'Accessories']];
+const vsState = () => (S.vs = S.vs || { picks: {}, meId: null, outfitId: null, date: null, result: null, busy: false, err: '' });
+function vsIds() { const v = vsState(); return VS_SLOTS.flatMap(([k]) => v.picks[k] || []).filter(itemById); }
+/* Any "See it on me" button lands here with the look already filled in. */
+function openTryOn({ itemIds = [], outfitId = null, date = null }) {
+  const v = vsState();
+  v.picks = {}; itemIds.map(itemById).filter(Boolean).forEach(it => { const k = slotFor(it); v.picks[k] = [...(v.picks[k] || []), it.id]; });
+  v.outfitId = outfitId; v.date = date; v.result = null; v.err = '';
+  $$('.sheet-wrap').forEach(w => w.remove()); $('#maker')?.remove();
+  openPage('tryons');
 }
+function renderVirtualGallery() {
+  const v = vsState(), ready = TryOn.ready();
+  if (!v.meId || !S.me.includes(v.meId)) v.meId = S.me[0] || null;
+  backHeader('Virtual selfie', `${infoBtn('tryon')}`);
+  const ids = vsIds();
+  const slotHTML = ([k, label]) => {
+    const list = (v.picks[k] || []).map(itemById).filter(Boolean);
+    return `<div class="vslot ${list.length ? 'filled' : ''}"><span class="vlabel">${label}</span><div class="vpieces">${list.map(it => `<button class="thumb" data-vrm="${k}:${it.id}" aria-label="Remove"><img data-img="${it.imgId}" alt=""><span class="x">×</span></button>`).join('')}
+      ${k === 'acc' ? (list.length < 3 ? `<button class="thumb vadd" data-vpick="${k}">+</button>` : '') : (list.length ? `<button class="linkbtn" data-vpick="${k}">Swap</button>` : `<button class="thumb vadd" data-vpick="${k}">+</button>`)}</div></div>`;
+  };
+  $('#main').innerHTML = storageBanner() + (ready ? '' : `<div class="hint" style="margin-bottom:12px"><b>One-time setup needed.</b> Virtual selfies are made by an image AI (OpenAI or Google Gemini). Add a key in Settings first. <button class="linkbtn" id="vsSetup">Set it up</button></div>`) +
+    (v.result ? `
+    <div class="vresult"><img id="vsRes" alt="Virtual selfie"><span class="vtag">✨ Virtual selfie · AI preview</span></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="vsAgain" style="flex:1">Try again</button><button class="btn primary" id="vsSave" style="flex:1">Save</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn accent" id="vsWear" style="flex:1">Save + ${v.date && v.date !== todayStr() ? 'plan for ' + fmtDate(v.date, { month: 'short', day: 'numeric' }) : 'wear today'}</button></div>
+    <button class="linkbtn" id="vsBack" style="margin-top:8px">‹ Change the outfit</button>` : `
+    <div class="vsec"><div class="row"><b style="flex:1">1. Her photo</b></div>
+      <div class="mini" style="margin-top:8px">${S.me.map(id => `<button class="thumb mephoto ${id === v.meId ? 'on' : ''}" data-me="${id}"><img data-img="${id}" alt=""></button>`).join('')}
+        <button class="thumb mephoto vadd" id="vsCam" aria-label="Take a photo">${ICON.camera.replace('<svg', '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"')}</button>
+        <button class="thumb mephoto vadd" id="vsLib" aria-label="Choose a photo">${ICON.photos.replace('<svg', '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6"')}</button></div>
+      ${S.me.length ? '' : '<p class="small muted" style="margin:8px 0 0">Full-length, facing the camera, good light. One good photo works for every outfit.</p>'}</div>
+    <div class="vsec"><div class="row"><b style="flex:1">2. The outfit</b>${S.outfits.length ? '<button class="linkbtn" id="vsFromOutfit">Use a saved outfit</button>' : ''}</div>
+      <div style="margin-top:6px">${VS_SLOTS.map(slotHTML).join('')}</div>
+      ${ids.length ? `<div class="row" style="margin-top:4px"><button class="linkbtn" id="vsClear" style="color:var(--muted)">Clear all</button><span class="spacer"></span>${ids.length > 6 ? '<span class="small muted">Only the first 6 pieces are used</span>' : ''}</div>` : ''}</div>
+    ${v.err ? `<div class="aibar" style="color:var(--danger)">${esc(v.err)}</div>` : ''}
+    <button class="btn primary block" id="vsGo" ${ready && v.meId && ids.length && !v.busy ? '' : 'disabled'}>${v.busy ? '<span class="spin"></span> Dressing her up… up to a minute' : '✨ See it on me'}</button>
+    ${ready ? `<p class="small muted" style="margin-top:8px">Sends her photo and these pieces to ${TryOn.cfg().provider === 'google' ? 'Google' : 'OpenAI'} to make the picture.</p>` : ''}`) +
+    (S.tryons.length ? `<h2 class="sec" style="margin-top:22px">Saved <span class="n">${S.tryons.length}</span></h2><div class="grid">${S.tryons.map(x => `<button class="card vcard" data-vs="${x.id}"><img data-img="${x.imgId}" alt=""></button>`).join('')}</div>` : '');
+  hydrate($('#main'));
+  $('#vsSetup') && ($('#vsSetup').onclick = () => { openPage('settings'); setTimeout(() => $('#tryonSection')?.scrollIntoView({ behavior: 'smooth' }), 120); });
+  $$('[data-vs]').forEach(b => b.onclick = () => openVirtualSheet(b.dataset.vs));
+  if (v.result) {
+    $('#vsRes').src = URL.createObjectURL(v.result);
+    const save = async () => {
+      const imgId = await saveImage(v.result);
+      const rec = { id: uid(), imgId, itemIds: ids, outfitId: v.outfitId, meId: v.meId, created: Date.now() };
+      await Store.put('tryons', rec); S.tryons.unshift(rec); v.result = null; return rec;
+    };
+    $('#vsSave').onclick = async () => { const rec = await save(); if (v.date) { const d = getDay(v.date); d.virtualId = rec.imgId; await saveDay(d); } toast('Virtual selfie saved'); render(); };
+    $('#vsWear').onclick = async () => {
+      const rec = await save(), date = v.date || todayStr(), d = getDay(date); d.virtualId = rec.imgId;
+      if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId; else { const o = await createOutfitFromIds('', ids); d.outfitId = o.id; }
+      await saveDay(d); toast(date === todayStr() ? 'Saved and logged for today' : 'Saved and planned'); render();
+    };
+    $('#vsAgain').onclick = () => { v.result = null; runVS(); };
+    $('#vsBack').onclick = () => { v.result = null; render(); };
+    return;
+  }
+  $$('[data-me]').forEach(b => b.onclick = () => { v.meId = b.dataset.me; render(); });
+  const addMe = files => (async () => { if (!files.length) return; const c = await blobToCanvas(files[0], 1600); const id = await saveImage(await canvasToBlob(c, 'image/jpeg', 0.88)); S.me.unshift(id); await saveMe(); v.meId = id; render(); })();
+  $('#vsCam').onclick = () => filePicker({ capture: 'user' }).then(addMe);
+  $('#vsLib').onclick = () => filePicker().then(addMe);
+  $$('[data-vrm]').forEach(b => b.onclick = () => { const [k, id] = b.dataset.vrm.split(':'); v.picks[k] = (v.picks[k] || []).filter(x => x !== id); v.outfitId = null; render(); });
+  $$('[data-vpick]').forEach(b => b.onclick = () => pickForSlot(b.dataset.vpick));
+  $('#vsClear') && ($('#vsClear').onclick = () => { v.picks = {}; v.outfitId = null; render(); });
+  $('#vsFromOutfit') && ($('#vsFromOutfit').onclick = () => openOutfitPicker(oid => { const o = outfitById(oid); v.picks = {}; o.items.map(x => itemById(x.itemId)).filter(Boolean).forEach(it => { const k = slotFor(it); v.picks[k] = [...(v.picks[k] || []), it.id]; }); v.outfitId = oid; render(); }));
+  $('#vsGo').onclick = runVS;
+}
+function pickForSlot(k) {
+  const v = vsState(), label = (VS_SLOTS.find(s => s[0] === k) || [, 'Piece'])[1];
+  const pf = newFilter(); let all = false;
+  const api = openSheet(`<div class="sheet-head"><h3>${{ top: 'Pick a top', bottom: 'Pick a bottom', dress: 'Pick a dress', outer: 'Pick a jacket or layer', shoes: 'Pick shoes', bag: 'Pick a bag', acc: 'Pick an accessory' }[k]}</h3></div><div id="spF"></div><div id="spGrid"></div>`, { full: true, closeLabel: 'Cancel' });
+  const el = api.el;
+  const pool = () => S.items.filter(i => i.status !== 'archived' && (all || slotFor(i) === k));
+  const paint = () => {
+    const list = applyFilter(pool(), pf);
+    $('#spGrid', el).innerHTML = (list.length ? `<div class="grid">${list.map(i => `<button class="card ${i.status && i.status !== 'active' ? 'away' : ''}" data-sp="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>` : `<p class="muted">Nothing here${all ? '' : ' in this section'}.</p>`) +
+      (all ? '' : `<button class="linkbtn" id="spAll" style="margin-top:12px">Show all pieces instead</button>`);
+    hydrate(el);
+    $$('[data-sp]', el).forEach(b => b.onclick = () => { const id = b.dataset.sp; v.picks[k] = k === 'acc' ? [...new Set([...(v.picks[k] || []), id])] : [id]; if (k === 'dress') { v.picks.top = []; v.picks.bottom = []; } if ((k === 'top' || k === 'bottom') && v.picks.dress?.length) v.picks.dress = []; v.outfitId = null; api.close(); render(); });
+    $('#spAll', el) && ($('#spAll', el).onclick = () => { all = true; paint(); });
+  };
+  const bar = () => { $('#spF', el).innerHTML = filterBarHTML(pf); wireFilterBar($('#spF', el), pf, pool, full => { if (full) bar(); paint(); }); };
+  bar(); paint();
+}
+async function runVS() {
+  const v = vsState(); if (v.busy) return;
+  const items = vsIds().map(itemById).filter(Boolean).slice(0, 6);
+  if (!v.meId || !items.length) return;
+  v.busy = true; v.err = ''; render();
+  try {
+    const rec = await Store.get('images', v.meId);
+    const person = canvasToB64(await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 1536), 1536);
+    const sent = [];
+    for (const it of items) { const r2 = await Store.get('images', it.imgId); sent.push(Object.assign({}, it, { _b64: canvasToB64(await blobToCanvas(new Blob([r2.buf], { type: r2.type }), 768), 768) })); }
+    v.result = await TryOn.generate(person, sent);
+  } catch (e) { v.err = e.message || String(e); }
+  v.busy = false;
+  if (S.tab === 'tryons') { render(); $('#main').scrollTop = 0; } else if (v.result) toast('Virtual selfie ready. Open Virtual selfie to see it.');
+}
+
 function tryOnSettingsHTML() {
   const t = S.tryon || {};
-  return `<div class="setgroup" id="tryonSection"><h2>✨ AI try-on <span class="small muted" style="font-family:var(--sans);font-weight:400">(virtual selfies)</span></h2>
+  return `<div class="setgroup" id="tryonSection"><h2>✨ Virtual selfies</h2>
     <p class="small muted" style="margin:-4px 0 10px;line-height:1.45">Shows outfits on her own photo. Claude can't make images, so this uses OpenAI or Google Gemini, with its own key (an OpenAI key works for both this and the Stylist). Each picture costs more than a stylist answer, roughly cents rather than fractions of a cent. Her photo is sent to that service only when she taps Create.</p>
     <div class="seg" style="margin-bottom:12px"><button data-tp="openai" class="${(t.provider || 'openai') === 'openai' ? 'on' : ''}">OpenAI</button><button data-tp="google" class="${t.provider === 'google' ? 'on' : ''}">Google Gemini</button></div>
     <label class="field"><span>API key</span><input id="toKey" type="password" autocomplete="off" value="${esc(t.key || '')}" placeholder="${t.provider === 'google' ? 'AIza…' : 'sk-…'}"></label>
@@ -1998,7 +2042,7 @@ function wireTryOnSettings() {
     try {
       const models = await TryOn.listModels(prov, key);
       if (!models.length) throw new Error(prov === 'google' ? 'That key has no image models available.' : 'That account has no image models available (it may need organization verification on OpenAI).');
-      S.tryon = { provider: prov, key, models, model: models[0] }; await saveTryOnCfg(); toast('AI try-on connected'); render();
+      S.tryon = { provider: prov, key, models, model: models[0] }; await saveTryOnCfg(); toast('Virtual selfies connected'); render();
       setTimeout(() => $('#tryonSection')?.scrollIntoView(), 50);
     } catch (e) { st.innerHTML = `<span style="color:var(--danger)">${esc(e.message || e)}</span>`; }
   };
@@ -2190,10 +2234,10 @@ const PAGES = {
   collections: { label: 'Collections', desc: () => `${S.collections.length || 'No'} collection${S.collections.length === 1 ? '' : 's'} · capsules and packing lists`, render: () => S.sub ? renderCollection(S.sub.slice(4)) : renderCollections() },
   insights: { label: 'Insights', desc: () => 'Stats on what she owns and wears', render: () => renderInsights() },
   wishlist: { label: 'Wishlist', desc: () => `${S.wishes.length || 'Nothing'} saved · things she’s thinking of buying`, render: () => renderWishlist() },
-  tryons: { label: 'AI try-ons', short: 'Try-ons', desc: () => `${S.tryons.length || 'No'} saved · AI previews of outfits on her`, render: () => renderVirtualGallery() },
+  tryons: { label: 'Virtual selfie', short: 'Selfie', desc: () => `Build a look and see it on her · ${S.tryons.length} saved`, render: () => renderVirtualGallery() },
   settings: { label: 'Settings', desc: () => `Tab bar, sections, AI${AI.ready() ? ' (connected)' : ''}, backups`, render: () => renderSettings() }
 };
-const DEFAULT_TABS = ['closet', 'outfits', 'today', 'stylist'];
+const DEFAULT_TABS = ['closet', 'outfits', 'tryons', 'calendar'];
 const pinned = () => (S.tabs && S.tabs.length ? S.tabs : DEFAULT_TABS).filter(k => PAGES[k] && k !== 'settings').slice(0, 4);
 function tabFor(page) {
   const p = pinned();
@@ -2248,7 +2292,7 @@ function editTabsSheet() {
 /* Small ⓘ buttons that explain a feature. */
 const INFO = {
   mirror: ['Mirror selfie', 'A real photo of what she actually wore that day: a mirror selfie, or any photo from her camera roll. Together they make her outfit journal.'],
-  tryon: ['AI try-on', 'An AI-made preview that puts clothes from her closet on a saved photo of her, so she can see an outfit before wearing it. It’s an approximation of fit and drape, not a real photo. Saved try-ons live under AI try-ons; you can also attach one to a day.'],
+  tryon: ['Virtual selfie', 'An AI-made picture of her wearing pieces from her closet, built from a saved photo of her. Use it to preview a look before wearing it. It’s an approximation of fit and drape. A mirror selfie is the opposite: a real photo of what she actually wore.'],
   cpw: ['Cost per wear', 'What she paid for a piece divided by how many times she’s logged wearing it. The more she wears something, the lower it goes. Only pieces with a price and at least one wear count.'],
   vintage: ['Vintage', 'Pieces made 20 or more years ago, based on the Decade field (the 2000s and earlier). AI guesses the decade when she adds a piece; she can correct it.'],
   utilization: ['Closet in use', 'The share of her pieces (not archived) she’s logged wearing in the chosen period.']
