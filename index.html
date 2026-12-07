@@ -262,6 +262,8 @@ img.big-img,img.selfie,.vresult img,img.tagthumb{cursor:zoom-in}
 .sug b{font-weight:700;color:var(--accent)}
 .sug.own{border-color:#e2c7bb;background:#fbf2ee}
 .sugdot{width:6px;height:6px;border-radius:3px;background:var(--accent)}
+.bubimgs{align-self:flex-end;display:flex;gap:6px}
+.bubimgs img{width:110px;height:140px;object-fit:cover;border-radius:14px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -890,7 +892,7 @@ function openOutfitSheet(id) {
     <div class="mini" style="margin:12px 0">${o.items.map(x => itemById(x.itemId)).filter(Boolean).map(i => `<button class="thumb" data-i="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>
     ${planned.length ? `<p class="small muted" style="margin:0 0 10px">${planned.map(d => (d.date > t ? 'Planned ' : 'Worn ') + fmtDate(d.date, { month: 'short', day: 'numeric' })).join(' · ')}</p>` : ''}
     ${(() => { const v = S.tryons.filter(x => x.outfitId === id); return v.length ? `<div class="field"><span>✨ Virtual selfies</span><div class="mini">${v.map(x => `<button class="thumb" data-vs="${x.id}" style="width:72px;height:90px"><img data-img="${x.imgId}" alt="" style="width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:10px"></button>`).join('')}</div></div>` : ''; })()}
-    <button class="btn block" id="oTry" style="margin-bottom:10px">✨ See it on me</button>
+    <div class="row" style="margin-bottom:10px"><button class="btn" id="oTry" style="flex:1">✨ See it on me</button><button class="btn" id="oCrit" style="flex:1">💬 Stylist’s take</button></div>
     <div class="row"><button class="btn accent" id="oWear" style="flex:1">Wearing it today</button><button class="btn" id="oPlan" style="flex:1">Plan a day</button></div>
     <input type="date" id="oDate" style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px">
     <div class="row" style="margin-top:10px"><button class="btn" id="oEdit" style="flex:1">Edit</button><button class="btn" id="oDup" style="flex:1">Duplicate</button></div>
@@ -898,6 +900,7 @@ function openOutfitSheet(id) {
     onMount(api) {
       const el = api.el;
       $$('[data-i]', el).forEach(b => b.onclick = () => openItemSheet(b.dataset.i));
+      $('#oCrit', el).onclick = () => { const v = S.tryons.find(x => x.outfitId === id); critiqueLook({ name: o.name, itemIds: o.items.map(x => x.itemId).filter(itemById), imageIds: [v ? v.imgId : o.thumbId], onBody: !!v }); };
       $('#oTry', el).onclick = () => { api.close(); openTryOn({ itemIds: o.items.map(x => x.itemId).filter(itemById), outfitId: id }); };
       $$('[data-vs]', el).forEach(b => b.onclick = () => openVirtualSheet(b.dataset.vs));
       $('#oWear', el).onclick = async () => { const d = getDay(t); d.outfitId = id; await saveDay(d); api.close(); toast('Logged for today'); render(); };
@@ -1071,7 +1074,7 @@ function dayEditorHTML(date) {
   const piecesCard = `<div class="dcard"><h4>${o ? 'Also wore' : 'Pieces worn'}<span class="spacer"></span><button data-de="additems">${extra.length ? 'Edit' : '+ Add'}</button></h4>
     ${extra.length ? `<div class="mini">${extra.map(i => `<span class="thumb"><img data-img="${i.imgId}" alt=""><button class="x" data-rmitem="${i.id}">×</button></span>`).join('')}</div>` : `<p class="small muted" style="margin:0">${o ? 'Shoes, a bag, anything that wasn’t in the outfit.' : 'Or just add the pieces you wore. They’ll count as worn.'}</p>`}</div>`;
   const mirrorCard = future ? '' : `<div class="dcard"><h4>Mirror selfie ${infoBtn('mirror')}<span class="spacer"></span>${d.selfieId ? '<button data-de="selfie">Replace</button>&nbsp;&nbsp;<button data-de="rmselfie" style="color:var(--danger)">Remove</button>' : ''}</h4>
-    ${d.selfieId ? `<img class="selfie" data-img="${d.selfieId}" alt="">` : `<button class="addbox" data-de="selfie">${ICON.camera}${date === t ? 'Snap today’s look' : 'Add a photo from that day'}</button>`}</div>`;
+    ${d.selfieId ? `<img class="selfie" data-img="${d.selfieId}" alt="">${AI.ready() ? '<button class="btn block" data-de="crit" style="margin-top:10px">💬 What does the stylist think?</button>' : ''}` : `<button class="addbox" data-de="selfie">${ICON.camera}${date === t ? 'Snap today’s look' : 'Add a photo from that day'}</button>`}</div>`;
   const tryCard = d.virtualId ? `<div class="dcard"><h4>✨ Virtual selfie ${infoBtn('tryon')}<span class="spacer"></span><button data-de="tryon">Redo</button>&nbsp;&nbsp;<button data-de="rmvirtual" style="color:var(--danger)">Remove</button></h4><img class="selfie" data-img="${d.virtualId}" alt=""><p class="small muted" style="margin:6px 0 0">AI preview, not a real photo.</p></div>`
     : hasLook ? `<div class="trybar"><button class="linkbtn" data-de="tryon">✨ See it on me (virtual selfie)</button> ${infoBtn('tryon')}</div>` : '';
   const noteCard = `<div class="dcard"><h4>Note</h4><textarea data-de="note" style="width:100%;border:0;background:transparent;font:inherit;font-size:16px;min-height:44px;resize:vertical;padding:0;color:var(--ink)" placeholder="${future ? 'Where are you going?' : 'How did it feel? Where did you wear it?'}">${esc(d.note)}</textarea></div>`;
@@ -1090,6 +1093,7 @@ function wireDayEditor(root, date, rerender) {
     else if (a === 'askai') { $$('.sheet-wrap').forEach(w => w.remove()); askStylist(date === todayStr() ? 'What should I wear today?' : `What should I wear on ${fmtDate(date, { weekday: 'long', month: 'long', day: 'numeric' })}?`); }
     else if (a === 'rmoutfit') { d.outfitId = null; await saveDay(d); rerender(); }
     else if (a === 'tryon') { const ids = dayItemIds(d); if (!ids.length) return toast('Pick an outfit or pieces first'); openTryOn({ itemIds: ids, outfitId: d.outfitId, date, onDone: () => rerender() }); }
+    else if (a === 'crit') critiqueLook({ name: d.outfitId && outfitById(d.outfitId)?.name, itemIds: dayItemIds(d), imageIds: [d.selfieId], onBody: true });
     else if (a === 'rmvirtual') { d.virtualId = null; await saveDay(d); rerender(); }
     else if (a === 'openoutfit') openOutfitSheet(d.outfitId);
     else if (a === 'additems') openItemPicker(new Set(d.itemIds || []), async ids => { d.itemIds = ids; await saveDay(d); rerender(); });
@@ -1470,6 +1474,9 @@ Rules:
 - Skip pieces marked UNAVAILABLE unless they ask for them.
 - Think about weather, the occasion, season, dress code, color harmony, proportion and texture. When it makes sense, bring back pieces they haven't worn in a while, and avoid repeating what they wore in the last few days.
 - Each suggested outfit should be a complete look: a top and bottom or a dress, plus shoes, a layer, a bag or accessories when they have them.
+- Be warm, upbeat and generous with genuine, specific compliments: on the pieces, the colors and how they work together, and, when you can see them in a photo, on how they look ("that hat is so cute on you", "this color is gorgeous on you"). Help them feel great about getting dressed.
+- When something could work better, say it kindly and constructively: lead with what's working, frame changes as ways to make a good look even better ("swap the sneakers for your loafers and this goes from cute to polished"), and always give a specific fix from their closet. Never criticize their body or looks.
+- Keep compliments sincere and tied to real details, not generic, and stay honest: if something really isn't working, still say so, nicely.
 - Write like a friend who's a stylist: short and specific, 2-5 sentences or a short list. Don't list the codes in your prose; name the pieces in plain words.
 - If a missing piece would really complete a look, mention it in prose as an idea, never in the JSON.
 - Whenever you suggest outfits, end your reply with a JSON code block exactly like:
@@ -1481,7 +1488,12 @@ Give 1-3 outfits unless they ask for more (a trip can have one per day). If they
 /* ============ STYLIST ============ */
 let stylistBusy = false;
 const saveChat = () => Store.put('meta', { id: 'chat', list: S.chat.slice(-40) });
-function askStylist(text, focusIds = []) { S.tab = 'stylist'; render(); sendStylist(text, focusIds); }
+function critiqueLook({ name = '', itemIds = [], imageIds = [], onBody = false }) {
+  if (!AI.ready()) { toast('Connect AI in Settings to get the stylist’s take'); return; }
+  const pieces = itemIds.map(itemById).filter(Boolean).map(i => i.name || catName(i.cat).toLowerCase()).join(', ');
+  askStylist(`What do you think of ${name ? `my outfit “${name}”` : 'this look'}? ${onBody ? 'The photo shows me wearing it.' : 'The photo shows the outfit.'} Pieces: ${pieces}. Tell me what you love about it first. Then anything you'd tweak, and if a piece isn't working, suggest a swap from my closet and show the improved outfit.`, itemIds, imageIds);
+}
+function askStylist(text, focusIds = [], imageIds = []) { $$('.sheet-wrap').forEach(w => w.remove()); openPage('stylist'); sendStylist(text, focusIds, imageIds); }
 function mdLite(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\n)[-•] /g, '$1• ').replace(/\n/g, '<br>'); }
 function renderStylist() {
   setHeader('Stylist', S.chat.length ? `<button class="hbtn" id="newChat">New chat</button>` : '');
@@ -1507,7 +1519,7 @@ function renderStylist() {
   requestAnimationFrame(() => { main.scrollTop = main.scrollHeight; });
 }
 function msgHTML(m, i) {
-  if (m.role === 'user') return `<div class="bubble me">${esc(m.text)}</div>`;
+  if (m.role === 'user') return `${(m.imageIds || []).length ? `<div class="bubimgs">${m.imageIds.map(id => `<img class="selfie" data-img="${id}" alt="">`).join('')}</div>` : ''}<div class="bubble me">${esc(m.text)}</div>`;
   if (m.err) return `<div class="bubble ai err">${esc(m.text)}</div>`;
   return `<div class="bubble ai">${mdLite(m.text)}</div>` + (m.outfits || []).map((o, k) => {
     const items = o.itemIds.map(itemById).filter(Boolean);
@@ -1537,15 +1549,18 @@ function wireChat() {
     });
   });
 }
-async function sendStylist(text, focusIds = []) {
+async function sendStylist(text, focusIds = [], imageIds = []) {
   if (stylistBusy) return;
-  S.chat.push({ role: 'user', text, focusIds }); stylistBusy = true; await saveChat();
+  S.chat.push({ role: 'user', text, focusIds, imageIds }); stylistBusy = true; await saveChat();
   if (S.tab === 'stylist') render();
   try {
     const weather = await weatherText();
-    const system = STYLIST_SYSTEM + '\n\n' + closetContext(focusIds) + (weather ? `\n\nWEATHER FORECAST WHERE SHE IS:\n${weather}` : '');
+    const system = STYLIST_SYSTEM + '\n\n' + closetContext(focusIds) + (weather ? `\n\nWEATHER FORECAST WHERE THEY ARE:\n${weather}` : '');
     const hist = S.chat.filter(m => !m.err).slice(-12).map(m => ({ role: m.role, content: [{ type: 'text', text: m.role === 'assistant' ? m.text + ((m.outfits || []).length ? '\n(Suggested: ' + m.outfits.map(o => `${o.name}: ${o.itemIds.map(refOf).join(', ')}`).join('; ') + ')' : '') : m.text }] }));
     while (hist.length && hist[0].role !== 'user') hist.shift();
+    // attach the photos for this message (the outfit board, a virtual selfie or a mirror selfie)
+    const last = hist[hist.length - 1];
+    for (const id of imageIds.slice(0, 3)) { try { const r = await Store.get('images', id); last.content.unshift({ type: 'image', mediaType: 'image/jpeg', data: canvasToB64(await blobToCanvas(new Blob([r.buf], { type: r.type }), 1280), 1280) }); } catch (e) { } }
     const out = await AI.chat({ system, messages: hist, maxTokens: 1800 });
     const refMap = new Map(S.items.map(i => [refOf(i.id), i.id]));
     let outfits = [], prose = out;
@@ -1970,11 +1985,13 @@ function openVirtualSheet(vid) {
   openSheet(`<img class="big-img" data-img="${v.imgId}" alt="" style="max-height:62vh;object-fit:contain;background:#fff">
     <p class="small muted" style="margin:8px 0">${o ? esc(o.name) + ' · ' : ''}${new Date(v.created).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
     <div class="mini" style="margin-bottom:12px">${v.itemIds.map(itemById).filter(Boolean).map(i => `<button class="thumb" data-i="${i.id}"><img data-img="${i.imgId}" alt=""></button>`).join('')}</div>
+    <button class="btn block" id="vCrit" style="margin-bottom:10px">💬 What does the stylist think?</button>
     <div class="row"><button class="btn" id="vRedo" style="flex:1">Make another</button><button class="btn accent" id="vWear" style="flex:1">Wear today</button></div>
     <button class="btn danger block" id="vDel" style="margin-top:10px">Delete</button>`, {
     onMount(api) {
       const el = api.el;
       $$('[data-i]', el).forEach(b => b.onclick = () => openItemSheet(b.dataset.i));
+      $('#vCrit', el).onclick = () => critiqueLook({ name: v.outfitId && outfitById(v.outfitId)?.name, itemIds: v.itemIds, imageIds: [v.imgId], onBody: true });
       $('#vRedo', el).onclick = () => { api.close(); openTryOn({ itemIds: v.itemIds, outfitId: v.outfitId }); };
       $('#vWear', el).onclick = async () => { const d = getDay(todayStr()); d.virtualId = v.imgId; if (v.outfitId && outfitById(v.outfitId)) d.outfitId = v.outfitId; else d.itemIds = [...new Set([...(d.itemIds || []), ...v.itemIds])]; await saveDay(d); api.close(); toast('Logged for today'); render(); };
       $('#vDel', el).onclick = async () => {
