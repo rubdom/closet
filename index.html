@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Closet">
-<meta name="theme-color" content="#f6f1eb">
+<meta name="theme-color" content="#f7f4ef">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Closet</title>
@@ -303,6 +303,117 @@ img.big-img,img.selfie,.vresult img,img.tagthumb{cursor:zoom-in}
 .ocard .th.me{background:linear-gradient(180deg,#f3efea,#e6dfd7)}
 .ocard .th.me img{object-fit:cover}
 .vme{position:absolute;left:6px;top:6px;font-size:13px;background:rgba(255,255,255,.9);border-radius:10px;padding:1px 5px}
+
+/* ===== shop-your-closet look ===== */
+:root{--bg:#f7f4ef;--card:#fff;--ink:#1c1e1b;--muted:#8a857e;--line:#e7e1d8;--accent:#33493f;--accent-soft:#e3ebe6;--tile:#fff;--r:10px}
+html,body{-webkit-font-smoothing:antialiased}
+header.top{padding-bottom:6px}
+header.top h1{font-size:30px;font-weight:500;letter-spacing:-.015em;display:flex;align-items:baseline;gap:8px}
+header.top h1 small{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--muted);letter-spacing:0}
+.hbtn{border-radius:20px;font-weight:500}
+.ibtn{width:38px;height:38px;border-radius:19px;display:inline-flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);flex:none}
+.ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ibtn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.ibtn.sm{width:34px;height:34px;border:0;background:transparent}
+.ibtn.sm svg{width:20px;height:20px}
+.btn{border-radius:26px;font-weight:600;letter-spacing:.005em}
+.btn.primary{background:var(--ink);border-color:var(--ink)}
+.chip{border-radius:18px;background:transparent;border-color:#d9d2c8}
+.chip.on{background:var(--ink);border-color:var(--ink)}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+nav.tabs{background:rgba(255,255,255,.96);border-top-color:#ebe6de}
+nav.tabs button{color:#9b968f;position:relative}
+nav.tabs button.on{color:var(--ink)}
+nav.tabs button.on::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;border-radius:0 0 2px 2px;background:var(--ink)}
+nav.tabs button.on svg{stroke-width:1.9}
+.sheet{background:var(--bg)}
+.sheet h3{font-weight:500}
+.field>span{font-size:11px;letter-spacing:.08em}
+.field input,.field textarea,.field select{border-radius:10px;background:#fff}
+/* sticky shop bar: search + section tabs */
+.shopbar{position:sticky;top:0;z-index:4;background:var(--bg);margin:0 calc(-16px - var(--sr)) 0 calc(-16px - var(--sl));padding:2px calc(16px + var(--sr)) 0 calc(16px + var(--sl));border-bottom:1px solid var(--line)}
+.fbar input{height:40px;border-radius:20px;padding-left:38px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a857e' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4.2-4.2'/%3E%3C/svg%3E") no-repeat 12px 50%/18px;border-color:var(--line)}
+.fbar .hbtn{height:40px;border-radius:20px}
+.cattabs{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-16px - var(--sr)) 0 calc(-16px - var(--sl));padding:4px calc(16px + var(--sr)) 0 calc(16px + var(--sl))}
+.cattabs::-webkit-scrollbar{display:none}
+.cattabs button{flex:none;padding:8px 0 10px;font-size:14.5px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap}
+.cattabs button sup{font-size:10px;margin-left:2px;vertical-align:5px;color:#b0aaa2}
+.cattabs button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.toolrow{display:flex;align-items:center;gap:6px;margin:8px 0 6px}
+.sortlbl{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:2px}
+.sortlbl select{font:inherit;font-size:13px;font-weight:600;color:var(--ink);border:0;background:transparent;padding:4px 0;-webkit-appearance:none;appearance:none}
+.sortlbl::after{content:"▾";font-size:10px;color:var(--ink);margin-left:2px}
+/* product cards */
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px 10px}
+.pgrid.three{grid-template-columns:repeat(3,1fr);gap:12px 6px}
+.pcard{position:relative;text-align:left;cursor:pointer;min-width:0}
+.ptile{position:relative;aspect-ratio:4/5;background:var(--tile);border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.035)}
+.ptile img{max-width:80%;max-height:82%;object-fit:contain}
+.pcard:active .ptile{opacity:.85}
+.pcap{padding:8px 2px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pcap b{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcap span{font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcap em{font-style:normal;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pgrid.three .pcap{padding-top:5px}.pgrid.three .pcap b{font-size:10px;letter-spacing:.06em}
+.pcard.away img{opacity:.45}
+.pcard .check{position:absolute;left:8px;top:8px;width:24px;height:24px;border-radius:12px;border:2px solid #fff;background:rgba(0,0,0,.18);box-shadow:0 0 0 1px rgba(0,0,0,.1)}
+.pcard.sel .ptile{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.pcard.sel .check{background:var(--ink)}
+.pcard.sel .check::after{content:"";position:absolute;left:6px;top:2px;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pcard .stbadge{left:6px;bottom:6px;top:auto}
+.heart{position:absolute;right:4px;top:4px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+.heart svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.heart.on svg{fill:#c2453b;stroke:#c2453b}
+.heart.pop svg{animation:pop .3s}
+@keyframes pop{50%{transform:scale(1.3)}}
+.pgrid.three .heart{width:30px;height:30px}.pgrid.three .heart svg{width:16px;height:16px}
+/* shelves (shop home rows) */
+.shelf{margin:14px 0 22px}
+.shelf-h{display:flex;align-items:baseline;width:100%;gap:8px;margin-bottom:10px;text-align:left}
+.shelf-h h2{font-family:var(--serif);font-size:21px;font-weight:500;margin:0;flex:1;letter-spacing:-.01em}
+.shelf-h span{font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.shelf-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0 calc(-16px - var(--sr)) 0 calc(-16px - var(--sl));padding:0 calc(16px + var(--sr)) 2px calc(16px + var(--sl));scroll-padding-left:16px}
+.shelf-row::-webkit-scrollbar{display:none}
+.shelf-row .pcard{flex:0 0 40%;scroll-snap-align:start}
+.shelf-more{flex:0 0 24%;align-self:flex-start;aspect-ratio:3/5;border:1px solid var(--line);border-radius:6px;font-size:13px;font-weight:600;color:var(--ink)}
+.sheet .shelf-row{margin:0 -18px;padding:0 18px 2px}
+.ocard.mini-o{flex:0 0 34%;border:0;background:transparent}
+.ocard.mini-o .th{border-radius:6px;background:#fff}
+.ocard.mini-o .meta{padding:6px 2px 0;font-size:13px}
+/* product detail */
+.pdp{position:relative}
+.pdp-hero{border-radius:8px;border:0;margin:0 -6px;background:#fff}
+.pdp-hero .slide{aspect-ratio:1/1.08}
+.pdp-hero .slide img.big-img{max-width:86%;max-height:88%;width:auto;height:auto}
+.heart.big{top:10px;right:4px;width:44px;height:44px;background:rgba(255,255,255,.92);border-radius:22px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.heart.big svg{width:22px;height:22px}
+.pdp-head{padding:16px 2px 4px}
+.pdp-brand{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.pdp-name{font-family:var(--serif);font-size:26px;font-weight:500;margin:4px 0 6px;line-height:1.15;letter-spacing:-.01em}
+.pdp-sub{font-size:14px;color:var(--muted)}
+.pdp-sub b{color:var(--ink);font-weight:600}
+.pdp-stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:14px 0;padding:12px 0}
+.pdp-stats div{text-align:center;border-left:1px solid var(--line)}.pdp-stats div:first-child{border-left:0}
+.pdp-stats b{display:block;font-size:17px;font-weight:600}
+.pdp-stats span{font-size:11.5px;color:var(--muted)}
+.pdp-cta{position:sticky;bottom:0;z-index:3;display:flex;gap:8px;margin:14px -18px calc(-18px - var(--sb));padding:10px 18px calc(var(--sb) + 12px);background:var(--bg);border-top:1px solid var(--line)}
+.pdp-cta .btn{flex:1;height:50px}
+details.acc{border-top:1px solid var(--line);padding:0}
+details.acc:last-of-type{border-bottom:1px solid var(--line)}
+details.acc>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:16px 2px;font-weight:600;font-size:15.5px;cursor:pointer}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:"+";margin-left:auto;font-size:22px;font-weight:300;line-height:1;color:var(--ink)}
+details.acc[open]>summary::after{content:"−"}
+details.acc>summary em{font-style:normal;font-weight:400;color:var(--muted);font-size:13px}
+details.acc[open]{padding-bottom:16px}
+/* outfit cards read like products too */
+.ocard{border:0;background:transparent;border-radius:0}
+.ocard .th{border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.035)}
+.ocard .meta{padding:8px 2px 0;font-size:14px}
+.grid.two{gap:18px 10px}
+.card{border-radius:6px;border-color:#eee8e0}
+.thumb{border-radius:8px}
+.dcard,.vsec,.colcard,.opt,.tagbox,.stock{border-radius:14px}
 </style>
 </head>
 <body>
@@ -408,7 +519,7 @@ function hydrate(root = document) {
 const DEFAULT_CATS = ['Tops', 'Sweaters', 'Blazers', 'Outerwear', 'Pants & Jeans', 'Skirts', 'Shorts', 'Dresses', 'Shoes', 'Bags', 'Accessories', 'Jewelry'];
 const S = {
   items: [], outfits: [], days: new Map(), cats: [],
-  tab: 'closet', closetCat: 'all', closetSort: 'category', select: null,
+  tab: 'closet', closetCat: 'all', closetSort: 'category', closetCols: 2, select: null,
   calMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
   calMode: 'selfie', lastCat: null, sub: null, tabs: null, insPeriod: 90, colTab: 'pieces',
   collections: [], wishes: [], ai: {}, chat: [], cf: { q: '', f: {} }, tryons: [], tryon: {}, me: []
@@ -424,10 +535,10 @@ async function loadAll() {
   S.days = new Map(days.map(d => [d.date, d]));
   if (cats && cats.list && cats.list.length) S.cats = cats.list;
   else { S.cats = DEFAULT_CATS.map(n => ({ id: uid(), name: n })); await saveCats(); }
-  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', lastCat: prefs.lastCat || null, tabs: prefs.tabs || null, thumbV: prefs.thumbV || 1 });
+  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', closetCols: prefs.closetCols || 2, lastCat: prefs.lastCat || null, tabs: prefs.tabs || null, thumbV: prefs.thumbV || 1 });
 }
 const saveCats = () => Store.put('meta', { id: 'cats', list: S.cats });
-const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, lastCat: S.lastCat, tabs: S.tabs, thumbV: S.thumbV });
+const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, closetCols: S.closetCols, lastCat: S.lastCat, tabs: S.tabs, thumbV: S.thumbV });
 const itemById = id => S.items.find(i => i.id === id);
 const outfitById = id => S.outfits.find(o => o.id === id);
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || 'Unsorted';
@@ -467,7 +578,7 @@ function openSheet(html, { onMount, full, onClose, closeLabel = 'Done' } = {}) {
   const x = wrap.querySelector('.sheet-x'); if (x) x.onclick = api.close;
   // swipe down to dismiss (when scrolled to the top)
   let sy = null, dy = 0;
-  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest('input,textarea,select,.preview,.chips,.thumbs,.mini,.sugg-items')) { sy = e.touches[0].clientY; dy = 0; } else sy = null; }, { passive: true });
+  sheet.addEventListener('touchstart', e => { if (sheet.scrollTop <= 0 && e.touches.length === 1 && !e.target.closest('input,textarea,select,.preview,.chips,.thumbs,.mini,.sugg-items,.hero,.shelf-row,.cattabs')) { sy = e.touches[0].clientY; dy = 0; } else sy = null; }, { passive: true });
   sheet.addEventListener('touchmove', e => { if (sy == null) return; dy = e.touches[0].clientY - sy; if (dy > 0 && sheet.scrollTop <= 0) { sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; } }, { passive: true });
   sheet.addEventListener('touchend', () => { if (sy == null) return; sy = null; sheet.style.transition = ''; if (dy > 110) { sheet.style.transform = 'translateY(100%)'; api.close(); } else sheet.style.transform = ''; dy = 0; });
   requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('open')));
@@ -583,11 +694,27 @@ function render() {
 }
 const storageBanner = () => Store.durable ? '' : `<div class="banner">Preview mode: this browser isn't letting the app save, so anything you add will disappear when you close it. Once it's installed on your phone, everything is saved.</div>`;
 
-/* ============ CLOSET ============ */
-function itemCard(it, wm, selectable) {
-  const w = wm.get(it.id), sel = selectable && S.select.has(it.id);
+/* ============ CLOSET: "shop your own closet" ============ */
+const IC = {
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20.3s-7.5-4.5-7.5-10.1A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.6-7.5 10.1-7.5 10.1z"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+  filter: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  grid2: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>',
+  grid3: '<svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg>',
+  select: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>',
+  dots: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>'
+};
+const brandOf = it => (it.brand || '').trim();
+/* A product tile with brand + name + one line of info, like a shop grid. */
+function itemCard(it, wm, selectable, compact = S.closetCols === 3) {
+  const w = wm.get(it.id), sel = selectable && S.select && S.select.has(it.id);
+  const away = it.status && it.status !== 'active' && it.status !== 'archived';
   const st = it.status && it.status !== 'active' ? `<span class="stbadge">${esc((STATUSES.find(s => s[0] === it.status) || [, ''])[1])}</span>` : '';
-  return `<button class="card ${sel ? 'sel' : ''} ${it.status && it.status !== 'active' && it.status !== 'archived' ? 'away' : ''}" data-item="${it.id}"><img data-img="${it.imgId}" alt="">${selectable ? '<span class="check"></span>' : ''}${st}${w ? `<span class="badge">${w.n}×</span>` : ''}</button>`;
+  const br = brandOf(it), nm = it.name || catName(it.cat);
+  const info = [w ? `Worn ${w.n}×` : 'Not worn yet', it.size ? `Size ${it.size}` : ''].filter(Boolean).join(' · ');
+  return `<div class="pcard ${sel ? 'sel' : ''} ${away ? 'away' : ''}" data-item="${it.id}" role="button">
+    <div class="ptile"><img data-img="${it.imgId}" alt="">${selectable ? '<span class="check"></span>' : `<button class="heart ${it.fav ? 'on' : ''}" data-fav="${it.id}" aria-label="Favorite">${IC.heart}</button>`}${st}</div>
+    <div class="pcap">${compact ? `<b>${esc(br || nm)}</b>` : `<b>${esc(br || catName(it.cat))}</b><span>${esc(nm)}</span><em>${esc(info)}</em>`}</div></div>`;
 }
 function sortedItems(list, wm) {
   const l = [...list];
@@ -595,6 +722,7 @@ function sortedItems(list, wm) {
   else if (S.closetSort === 'least') l.sort((a, b) => (wm.get(a.id)?.n || 0) - (wm.get(b.id)?.n || 0) || (wm.get(a.id)?.last || '').localeCompare(wm.get(b.id)?.last || ''));
   else if (S.closetSort === 'bought') l.sort((a, b) => (b.purchased || '').localeCompare(a.purchased || '') || b.created - a.created);
   else if (S.closetSort === 'color') l.sort((a, b) => (a.color || '~').localeCompare(b.color || '~'));
+  else if (S.closetSort === 'brand') l.sort((a, b) => (brandOf(a) || '~').toLowerCase().localeCompare((brandOf(b) || '~').toLowerCase()));
   else l.sort((a, b) => b.created - a.created);
   return l;
 }
@@ -602,59 +730,79 @@ function itemMatches(it, q) {
   const hay = [it.name, it.brand, it.color, it.era, it.decade, it.decade && it.decade.replace(/^19|^20/, ''), it.material, it.size, it.madeIn, it.store, it.formality, it.notes, catName(it.cat), ...(it.season || []), ...(it.tags || [])].join(' ').toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
 }
+const SORTS = [['category', 'By section'], ['newest', 'Newest'], ['bought', 'Recently bought'], ['most', 'Most worn'], ['least', 'Least worn'], ['brand', 'Brand A–Z'], ['color', 'Color']];
+async function toggleFav(id, btn) {
+  const it = itemById(id); if (!it) return;
+  it.fav = !it.fav; await saveItem(it);
+  if (btn) { btn.classList.toggle('on', it.fav); btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+  toast(it.fav ? 'Saved to favorites' : 'Removed from favorites');
+}
+function wireCards(root, onOpen) {
+  $$('[data-fav]', root).forEach(b => b.onclick = e => { e.stopPropagation(); toggleFav(b.dataset.fav, b); });
+  $$('[data-item]', root).forEach(b => b.onclick = e => {
+    if (e.target.closest('[data-fav]')) return;
+    const id = b.dataset.item;
+    if (S.select) { S.select.has(id) ? S.select.delete(id) : S.select.add(id); b.classList.toggle('sel'); updateSelBar(); }
+    else (onOpen || openItemSheet)(id);
+  });
+}
 function renderCloset() {
   const selecting = !!S.select;
-  setHeader('Closet', selecting ? `<button class="hbtn" id="selDone">Done</button>` :
-    (S.items.length ? `<button class="hbtn" id="selStart">Select</button>` : '') + `<button class="hbtn primary" id="addBtn" aria-label="Add clothes">+ Add</button>`);
+  const n = S.items.filter(i => i.status !== 'archived').length;
+  $('#hdr').innerHTML = `<h1>Closet${n ? `<small>${n} piece${n === 1 ? '' : 's'}</small>` : ''}</h1>` + (selecting ? `<button class="hbtn" id="selDone">Done</button>` :
+    (S.items.length ? `<button class="hbtn" id="selStart">Select</button>` : '') + `<button class="ibtn dark" id="addBtn" aria-label="Add clothes">${ICON.plus}</button>`);
   const wm = wearsMap();
   const pool = S.items.filter(i => i.status !== 'archived');
   const archived = S.items.filter(i => i.status === 'archived');
+  const favs = pool.filter(i => i.fav);
   const counts = new Map(); pool.forEach(i => counts.set(i.cat, (counts.get(i.cat) || 0) + 1));
   const known = new Set(S.cats.map(c => c.id));
   const unsorted = pool.filter(i => !known.has(i.cat));
   let html = storageBanner();
   if (!S.items.length) {
-    html += `<div class="empty"><div class="big">Your closet starts here</div>Tap <b>+ Add</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}</div>`;
-    $('#main').innerHTML = html; wireClosetHeader(); return;
+    html += `<div class="empty"><div class="big">Your closet starts here</div>Tap <b>+</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}<br><br><button class="btn primary" id="emptyAdd">Add your first pieces</button></div>`;
+    $('#main').innerHTML = html; wireClosetHeader(); $('#emptyAdd').onclick = addItemsSheet; return;
   }
-  html += `<div id="cfBar">${filterBarHTML(S.cf)}</div>`;
-  html += `<div class="chips"><button class="chip ${S.closetCat === 'all' ? 'on' : ''}" data-cat="all">All <span class="n">${pool.length}</span></button>` +
-    S.cats.filter(c => counts.get(c.id)).map(c => `<button class="chip ${S.closetCat === c.id ? 'on' : ''}" data-cat="${c.id}">${esc(c.name)} <span class="n">${counts.get(c.id)}</span></button>`).join('') +
-    (unsorted.length ? `<button class="chip ${S.closetCat === 'unsorted' ? 'on' : ''}" data-cat="unsorted">Unsorted <span class="n">${unsorted.length}</span></button>` : '') +
-    (archived.length ? `<button class="chip ${S.closetCat === 'archived' ? 'on' : ''}" data-cat="archived">Archived <span class="n">${archived.length}</span></button>` : '') + `</div>`;
-  html += `<div class="row" style="margin-bottom:4px"><span class="muted small">${selecting ? 'Tap items to select them' : ''}</span><span class="spacer"></span>
-    <select class="sort" id="sortSel">${[['category', 'By section'], ['newest', 'Newest added'], ['bought', 'Recently bought'], ['most', 'Most worn'], ['least', 'Least worn'], ['color', 'Color']].map(([v, l]) => `<option value="${v}" ${S.closetSort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+  if (S.closetCat === 'favs' && !favs.length) S.closetCat = 'all';
+  const tabs = [['all', 'All', pool.length], ...(favs.length ? [['favs', '♥ Favorites', favs.length]] : []), ...S.cats.filter(c => counts.get(c.id)).map(c => [c.id, c.name, counts.get(c.id)]), ...(unsorted.length ? [['unsorted', 'Unsorted', unsorted.length]] : []), ...(archived.length ? [['archived', 'Archived', archived.length]] : [])];
+  html += `<div class="shopbar"><div id="cfBar">${filterBarHTML(S.cf)}</div>
+    <div class="cattabs" id="catTabs">${tabs.map(([k, l, c]) => `<button class="${S.closetCat === k ? 'on' : ''}" data-cat="${k}">${esc(l)}<sup>${c}</sup></button>`).join('')}</div></div>`;
+  html += `<div class="toolrow"><span class="small muted" id="resN"></span><span class="spacer"></span>
+    <label class="sortlbl">Sort: <select id="sortSel">${SORTS.map(([v, l]) => `<option value="${v}" ${S.closetSort === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <button class="ibtn sm" id="colsBtn" aria-label="Change grid size">${S.closetCols === 3 ? IC.grid2 : IC.grid3}</button></div>`;
   html += `<div id="closetList"></div>`;
   $('#main').innerHTML = html;
+  const grid = list => `<div class="pgrid ${S.closetCols === 3 ? 'three' : ''}">${sortedItems(list, wm).map(i => itemCard(i, wm, selecting)).join('')}</div>`;
   const paintList = () => {
     const filtering = !!(S.cf.q.trim() || filterCount(S.cf));
-    let out = '';
-    const base = S.closetCat === 'archived' ? archived : S.closetCat === 'all' ? pool : S.closetCat === 'unsorted' ? unsorted : pool.filter(i => i.cat === S.closetCat);
+    let out = '', shown = 0;
+    const base = S.closetCat === 'archived' ? archived : S.closetCat === 'all' ? pool : S.closetCat === 'favs' ? favs : S.closetCat === 'unsorted' ? unsorted : pool.filter(i => i.cat === S.closetCat);
     if (filtering) {
-      const list = applyFilter(base, S.cf);
-      out = list.length ? `<p class="small muted" style="margin:4px 0 8px">${list.length} match${list.length === 1 ? '' : 'es'}</p><div class="grid">${sortedItems(list, wm).map(i => itemCard(i, wm, selecting)).join('')}</div>` : `<div class="empty">Nothing matches. Try fewer filters.</div>`;
-    } else if (S.closetCat === 'all' && S.closetSort === 'category') {
-      for (const c of S.cats) {
-        const list = pool.filter(i => i.cat === c.id); if (!list.length) continue;
-        out += `<h2 class="sec">${esc(c.name)} <span class="n">${list.length}</span></h2><div class="grid">${sortedItems(list, wm).map(i => itemCard(i, wm, selecting)).join('')}</div>`;
-      }
-      if (unsorted.length) out += `<h2 class="sec">Unsorted <span class="n">${unsorted.length}</span></h2><div class="grid">${unsorted.map(i => itemCard(i, wm, selecting)).join('')}</div>`;
+      const list = applyFilter(base, S.cf); shown = list.length;
+      out = list.length ? grid(list) : `<div class="empty">Nothing matches. Try fewer filters.</div>`;
+    } else if (S.closetCat === 'all' && S.closetSort === 'category' && !selecting) {
+      // Shop-style home: one shelf per section, swipe sideways, "See all" opens the section.
+      shown = pool.length;
+      const shelves = [...S.cats.map(c => [c.id, c.name, pool.filter(i => i.cat === c.id)]), ['unsorted', 'Unsorted', unsorted]].filter(s => s[2].length);
+      if (favs.length) shelves.unshift(['favs', 'Your favorites', favs]);
+      out = shelves.map(([k, name, list]) => `<section class="shelf"><button class="shelf-h" data-cat="${k}"><h2>${esc(name)}</h2><span>${list.length > 1 ? `See all ${list.length} ›` : ''}</span></button>
+        <div class="shelf-row">${sortedItems(list, wm).slice(0, 12).map(i => itemCard(i, wm, false, false)).join('')}${list.length > 12 ? `<button class="shelf-more" data-cat="${k}">See all<br>${list.length}</button>` : ''}</div></section>`).join('');
     } else {
       if (!base.length && S.closetCat !== 'all') { S.closetCat = 'all'; return renderCloset(); }
-      out = `<div class="grid" style="margin-top:6px">${sortedItems(base, wm).map(i => itemCard(i, wm, selecting)).join('')}</div>`;
+      shown = base.length; out = grid(base);
     }
+    $('#resN').textContent = `${shown} piece${shown === 1 ? '' : 's'}`;
     $('#closetList').innerHTML = out; hydrate($('#closetList'));
-    $$('#closetList [data-item]').forEach(b => b.onclick = () => {
-      const id = b.dataset.item;
-      if (S.select) { S.select.has(id) ? S.select.delete(id) : S.select.add(id); b.classList.toggle('sel'); updateSelBar(); }
-      else openItemSheet(id);
-    });
+    wireCards($('#closetList'));
+    $$('#closetList [data-cat]').forEach(b => b.onclick = () => { S.closetCat = b.dataset.cat; render(); });
   };
   paintList();
   wireFilterBar($('#cfBar'), S.cf, () => S.closetCat === 'archived' ? archived : pool, full => full ? render() : paintList());
   wireClosetHeader();
   $('#sortSel').onchange = e => { S.closetSort = e.target.value; savePrefs(); render(); };
-  $$('#main [data-cat]').forEach(b => b.onclick = () => { S.closetCat = b.dataset.cat; render(); });
+  $('#colsBtn').onclick = () => { S.closetCols = S.closetCols === 3 ? 2 : 3; savePrefs(); render(); };
+  $$('#catTabs [data-cat]').forEach(b => b.onclick = () => { S.closetCat = b.dataset.cat; render(); });
+  const on = $('#catTabs .on'); if (on) $('#catTabs').scrollLeft = Math.max(0, on.offsetLeft - 60);
   if (selecting) {
     const bar = document.createElement('div'); bar.className = 'selbar';
     bar.innerHTML = `<b id="selN" style="flex:1;font-size:14px"></b><button id="selMove">Move to…</button><button id="selDel">Delete</button>`;
@@ -872,44 +1020,86 @@ function openEditor(sources, { item = null, prefill = null, photoId = null } = {
 
 /* ---------- item details ---------- */
 const STATUSES = [['active', 'In closet'], ['laundry', 'In laundry'], ['lent', 'Lent out'], ['tosell', 'To sell'], ['archived', 'Archived']];
+/* Pieces that go with this one: first what you've actually worn or saved it with, then pieces from the other slots you reach for most. */
+function pairsFor(it, max = 10) {
+  const score = new Map(), add = (id, s) => { if (id !== it.id && itemById(id)) score.set(id, (score.get(id) || 0) + s); };
+  S.outfits.forEach(o => { const ids = o.items.map(x => x.itemId); if (ids.includes(it.id)) ids.forEach(id => add(id, 3 + (o.rating === 1 ? 2 : 0))); });
+  for (const d of S.days.values()) { const ids = dayItemIds(d); if (ids.includes(it.id)) ids.forEach(id => add(id, 2)); }
+  const mine = slotFor(it), wm = wearsMap();
+  const want = mine === 'top' ? ['bottom', 'shoes', 'outer', 'bag'] : mine === 'bottom' ? ['top', 'shoes', 'outer', 'bag'] : mine === 'dress' ? ['shoes', 'outer', 'bag', 'acc'] : mine === 'outer' ? ['top', 'bottom', 'dress', 'shoes'] : ['top', 'bottom', 'dress', 'outer'];
+  const seas = new Set(it.season || []);
+  S.items.filter(x => x.id !== it.id && x.status !== 'archived' && want.includes(slotFor(x))).forEach(x => {
+    let s = 0.5 + Math.min(1, (wm.get(x.id)?.n || 0) / 5) + (x.fav ? .6 : 0) + ((x.season || []).some(v => seas.has(v)) ? .4 : 0) + (x.formality && x.formality === it.formality ? .4 : 0);
+    s -= want.indexOf(slotFor(x)) * .15; add(x.id, s);
+  });
+  // keep a mix of slots instead of six pairs of shoes
+  const sorted = [...score].sort((a, b) => b[1] - a[1]).map(([id]) => itemById(id)), out = [], per = {};
+  for (const x of sorted) { const k = slotFor(x); if ((per[k] || 0) >= 3) continue; per[k] = (per[k] || 0) + 1; out.push(x); if (out.length >= max) break; }
+  return out;
+}
 function openItemSheet(id) {
   const it = itemById(id); if (!it) return;
-  const w = wearsMap().get(id);
+  const wm = wearsMap(), w = wm.get(id);
   const inOutfits = S.outfits.filter(o => o.items.some(x => x.itemId === id));
   const cpw = it.price ? (w ? money(it.price / w.n) : money(it.price)) : '—';
-  openSheet(`<img class="big-img checker" data-img="${it.imgId}" alt="">
-    ${itemPhotosHTML(it)}
-    <div class="stats"><div class="stat"><b>${w ? w.n : 0}</b><span>times worn</span></div><div class="stat"><b>${w ? fmtDate(w.last, { month: 'short', day: 'numeric' }) : '—'}</b><span>last worn</span></div><div class="stat"><b>${cpw}</b><span>cost per wear</span></div></div>
-    <div class="field"><span>Where is it</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0" id="iStatus">${STATUSES.map(([k, l]) => `<button class="chip ${(it.status || 'active') === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div></div>
-    <div class="field"><span>Section</span><div class="chips" style="flex-wrap:wrap;overflow:visible;margin:0;padding:0">${S.cats.map(c => `<button class="chip ${c.id === it.cat ? 'on' : ''}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
-    ${AI.ready() ? `<div class="aibar" id="iAi"><button class="linkbtn" id="iGuess">✨ ${it.aiTagged ? 'Ask AI to look again' : 'Let AI fill in the details'}</button></div>` : ''}
-    <div id="iFields">${detailFieldsHTML(it, 'i')}</div>
-    <label class="field"><span>Notes</span><textarea id="iNotes">${esc(it.notes)}</textarea></label>
-    ${inOutfits.length ? `<div class="field"><span>In ${inOutfits.length} outfit${inOutfits.length > 1 ? 's' : ''}</span><div class="mini">${inOutfits.map(o => `<button class="thumb" data-o="${o.id}"><img data-img="${o.thumbId}" alt=""></button>`).join('')}</div></div>` : ''}
-    <div class="row" style="margin-top:6px"><button class="btn" id="iPhoto" style="flex:1">Edit photo</button><button class="btn" id="iStyle" style="flex:1">Style it</button></div>
-    <button class="btn block" id="iTry" style="margin-top:10px">✨ See it on me</button>
-    ${AI.ready() ? '<button class="btn block" id="iAsk" style="margin-top:10px">✨ Ask the stylist how to wear it</button>' : ''}
-    <button class="btn danger block" id="iDel" style="margin-top:10px">Delete item</button>`, {
+  const ph = photosOf(it), pairs = pairsFor(it);
+  const sub = [it.size ? `Size ${it.size}` : '', it.color ? cap(it.color) : '', catName(it.cat)].filter(Boolean).join(' · ');
+  const status = (STATUSES.find(s => s[0] === (it.status || 'active')) || [, ''])[1];
+  const api = openSheet(`<div class="pdp">
+    <div class="hero pdp-hero" id="pHero">${ph.map(p => `<div class="slide"><img class="big-img" data-img="${p}" alt=""></div>`).join('')}</div>
+    ${ph.length > 1 ? `<div class="dots" id="pDots">${ph.map((_, i) => `<span class="${i ? '' : 'on'}"></span>`).join('')}</div>` : ''}
+    <button class="heart big ${it.fav ? 'on' : ''}" id="pFav" aria-label="Favorite">${IC.heart}</button>
+    <div class="pdp-head">
+      <div class="pdp-brand">${esc(brandOf(it) || catName(it.cat))}</div>
+      <h2 class="pdp-name">${esc(it.name || catName(it.cat))}</h2>
+      <div class="pdp-sub">${esc(sub)}${it.status && it.status !== 'active' ? ` · <b>${esc(status)}</b>` : ''}</div>
+    </div>
+    <div class="pdp-stats"><div><b>${w ? w.n : 0}</b><span>times worn</span></div><div><b>${w ? fmtDate(w.last, { month: 'short', day: 'numeric' }) : '—'}</b><span>last worn</span></div><div><b>${cpw}</b><span>${it.price ? 'per wear' : 'cost per wear'}</span></div></div>
+    ${pairs.length ? `<section class="shelf"><div class="shelf-h"><h2>Complete the look</h2><span class="small muted">tap to style together</span></div><div class="shelf-row">${pairs.map(x => itemCard(x, wm, false, false)).join('')}</div></section>` : ''}
+    ${inOutfits.length ? `<section class="shelf"><div class="shelf-h"><h2>In your outfits</h2><span class="small muted">${inOutfits.length}</span></div><div class="shelf-row">${inOutfits.map(o => { const v = coverSelfie(o.id); return `<button class="ocard mini-o" data-o="${o.id}"><div class="th ${v ? 'me' : ''}"><img data-img="${v ? v.imgId : o.thumbId}" alt=""></div><div class="meta">${esc(o.name || 'Outfit')}</div></button>`; }).join('')}</div></section>` : ''}
+    ${AI.ready() ? '<button class="btn block" id="iAsk" style="margin:4px 0 14px">✨ Ask the stylist how to wear it</button>' : ''}
+    <details class="acc" open><summary>Where it is</summary>
+      <div class="chips wrap" id="iStatus">${STATUSES.map(([k, l]) => `<button class="chip ${(it.status || 'active') === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
+      <div class="field" style="margin-top:12px"><span>Section</span><div class="chips wrap">${S.cats.map(c => `<button class="chip ${c.id === it.cat ? 'on' : ''}" data-c="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>
+    </details>
+    <details class="acc"><summary>Photos <em>${ph.length}</em></summary>${itemPhotosHTML(it)}<button class="btn block" id="iPhoto">Edit main photo</button></details>
+    <details class="acc" id="accDetails"><summary>Details, size &amp; care</summary>
+      ${AI.ready() ? `<div class="aibar" id="iAi"><button class="linkbtn" id="iGuess">✨ ${it.aiTagged ? 'Ask AI to look again' : 'Let AI fill in the details'}</button></div>` : ''}
+      <div id="iFields">${detailFieldsHTML(it, 'i')}</div>
+    </details>
+    <details class="acc"><summary>Notes${it.notes ? ' <em>•</em>' : ''}</summary><label class="field"><textarea id="iNotes" placeholder="Fit, alterations, what you love about it…">${esc(it.notes)}</textarea></label></details>
+    <button class="btn danger block" id="iDel" style="margin-top:18px">Delete item</button>
+    <p class="small muted" style="text-align:center;margin:10px 0 0">Changes save automatically.</p>
+    <div class="pdp-cta"><button class="btn" id="iStyle">Style it</button><button class="btn primary" id="iTry">✨ See it on me</button></div>
+  </div>`, {
+    full: true,
     onMount(api) {
       const el = api.el;
       wireSeasonChips(el, 'i');
-      wireItemPhotos(el, it, () => { api.close(); setTimeout(() => openItemSheet(it.id), 300); });
+      const reopen = () => { api.close(); setTimeout(() => openItemSheet(it.id), 300); };
+      wireItemPhotos(el, it, reopen);
+      const hero = $('#pHero', el);
+      hero.addEventListener('scroll', () => { const i = Math.round(hero.scrollLeft / hero.clientWidth); $$('#pDots span', el).forEach((s, j) => s.classList.toggle('on', j === i)); }, { passive: true });
+      $('#pFav', el).onclick = e => toggleFav(it.id, e.currentTarget);
       $('[data-scantag]', el).onclick = () => scanTagFlow(el, 'i', async id => { const old = it.tagImgId; it.tagImgId = id; await saveItem(it); if (old) await deleteImage(old); });
       $$('[data-c]', el).forEach(b => b.onclick = async () => { it.cat = b.dataset.c; $$('[data-c]', el).forEach(x => x.classList.toggle('on', x === b)); await saveItem(it); });
       $$('[data-st]', el).forEach(b => b.onclick = async () => { it.status = b.dataset.st; $$('[data-st]', el).forEach(x => x.classList.toggle('on', x === b)); await saveItem(it); });
-      const saveFields = async () => { Object.assign(it, readDetailFields(el, 'i'), { notes: $('#iNotes', el).value }); await saveItem(it); };
+      const saveFields = async () => {
+        Object.assign(it, readDetailFields(el, 'i'), { notes: $('#iNotes', el).value }); await saveItem(it);
+        $('.pdp-brand', el).textContent = brandOf(it) || catName(it.cat); $('.pdp-name', el).textContent = it.name || catName(it.cat);
+      };
       el.addEventListener('change', e => { if (e.target.matches('input,textarea,select')) saveFields(); });
       $$('#iSeason [data-season]', el).forEach(b => b.addEventListener('click', saveFields));
       $$('[data-o]', el).forEach(b => b.onclick = () => openOutfitSheet(b.dataset.o));
+      wireCards($$('.shelf', el)[0] || el, pid => { api.close(); openOutfitBuilder([it.id, pid]); });
       $('#iPhoto', el).onclick = async () => { api.close(); const rec = await Store.get('images', it.imgId); openEditor([new Blob([rec.buf], { type: rec.type })], { item: it }); };
-      $('#iStyle', el).onclick = () => { api.close(); openMaker({ startWith: [it.id] }); };
+      $('#iStyle', el).onclick = () => { api.close(); openOutfitBuilder([it.id]); };
       $('#iTry', el).onclick = () => { api.close(); openTryOn({ itemIds: [it.id], title: it.name || 'See it on me' }); };
       $('#iAsk', el) && ($('#iAsk', el).onclick = () => { api.close(); askStylist(`Give me 2–3 outfit ideas built around my ${it.name || catName(it.cat).toLowerCase()}.`, [it.id]); });
       $('#iGuess', el) && ($('#iGuess', el).onclick = async () => {
         $('#iAi', el).innerHTML = '<span class="spin"></span> Taking a look…';
         try {
           const g = await AI.tagItem(await itemCanvases(it));
-          // overwrite with fresh guesses, keep price/size/store
           ['Name', 'Brand', 'Color', 'Era', 'Material'].forEach(k => { const f = $('#i' + k, el); if (f) f.value = ''; });
           $('#iFormality', el).value = ''; $$('#iSeason .chip', el).forEach(b => b.classList.remove('on'));
           fillDetailFields(el, 'i', g); it.aiTagged = true; if (g.tags) it.tags = g.tags; await saveFields();
@@ -922,6 +1112,7 @@ function openItemSheet(id) {
       };
     }, onClose: () => render()
   });
+  return api;
 }
 
 async function deleteItem(id, quiet) {
@@ -988,7 +1179,7 @@ function renderOutfitPage(id) {
     <div class="row" style="margin-top:10px"><button class="btn accent" id="opWear" style="flex:1">Wear today</button><button class="btn" id="opPlan" style="flex:1">Another day</button></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="opCrit" style="flex:1">💬 Stylist’s take</button><button class="btn" id="opEdit" style="flex:1">Edit board</button></div>
     <h2 class="sec" style="margin-top:22px">In this outfit <span class="n">${items.length}</span></h2>
-    <div class="grid pieces">${items.map(i => `<button class="pc" data-i="${i.id}"><span class="card"><img data-img="${i.imgId}" alt=""></span><span class="pcn">${esc(i.name || catName(i.cat))}</span></button>`).join('')}</div>`;
+    <div class="grid pieces">${items.map(i => `<button class="pc" data-i="${i.id}"><span class="ptile"><img data-img="${i.imgId}" alt=""></span><span class="pcap"><b>${esc(brandOf(i) || catName(i.cat))}</b><span>${esc(i.name || catName(i.cat))}</span></span></button>`).join('')}</div>`;
   hydrate($('#main'));
   const hero = $('#opHero');
   requestAnimationFrame(() => { hero.scrollLeft = (P.slide || 0) * hero.clientWidth; });
@@ -2045,7 +2236,7 @@ const filterCount = st => Object.values(st.f).reduce((n, s) => n + (s?.size || 0
 function applyFilter(list, st) {
   return list.filter(it => (!st.q.trim() || itemMatches(it, st.q)) && FACETS.every(([k]) => !st.f[k]?.size || facetVals(it, k).some(v => st.f[k].has(v))));
 }
-function filterBarHTML(st, ph = 'Search type, brand, color, fabric…') {
+function filterBarHTML(st, ph = 'Search your closet') {
   const n = filterCount(st);
   const active = FACETS.flatMap(([k]) => [...(st.f[k] || [])].map(v => `<button class="chip on" data-rmf="${k}\u0001${esc(v)}">${esc(v)} ×</button>`)).join('');
   return `<div class="fbar"><input type="search" data-fq placeholder="${esc(ph)}" value="${esc(st.q)}" autocomplete="off"><button class="hbtn ${n ? 'on' : ''}" data-fopen>Filters${n ? ' · ' + n : ''}</button></div>${active ? `<div class="chips" style="padding-bottom:6px">${active}<button class="chip" data-fclear>Clear</button></div>` : ''}`;
