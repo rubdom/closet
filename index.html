@@ -535,10 +535,10 @@ async function loadAll() {
   S.days = new Map(days.map(d => [d.date, d]));
   if (cats && cats.list && cats.list.length) S.cats = cats.list;
   else { S.cats = DEFAULT_CATS.map(n => ({ id: uid(), name: n })); await saveCats(); }
-  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', closetCols: prefs.closetCols || 2, lastCat: prefs.lastCat || null, tabs: prefs.tabs || null, thumbV: prefs.thumbV || 1 });
+  if (prefs) Object.assign(S, { calMode: prefs.calMode || 'selfie', closetSort: prefs.closetSort || 'category', closetCols: prefs.closetCols || 2, indyxUser: prefs.indyxUser || '', lastCat: prefs.lastCat || null, tabs: prefs.tabs || null, thumbV: prefs.thumbV || 1 });
 }
 const saveCats = () => Store.put('meta', { id: 'cats', list: S.cats });
-const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, closetCols: S.closetCols, lastCat: S.lastCat, tabs: S.tabs, thumbV: S.thumbV });
+const savePrefs = () => Store.put('meta', { id: 'prefs', calMode: S.calMode, closetSort: S.closetSort, closetCols: S.closetCols, indyxUser: S.indyxUser, lastCat: S.lastCat, tabs: S.tabs, thumbV: S.thumbV });
 const itemById = id => S.items.find(i => i.id === id);
 const outfitById = id => S.outfits.find(o => o.id === id);
 const catName = id => (S.cats.find(c => c.id === id) || {}).name || 'Unsorted';
@@ -560,6 +560,7 @@ function wearsMap() {
     if (d.date > t) continue;
     for (const id of dayItemIds(d)) { const r = m.get(id) || { n: 0, last: '' }; r.n++; if (d.date > r.last) r.last = d.date; m.set(id, r); }
   }
+  for (const it of S.items) if (it.wornBefore) { const r = m.get(it.id) || { n: 0, last: '' }; r.n += it.wornBefore; m.set(it.id, r); }
   return m;
 }
 function outfitWears(id) { const t = todayStr(); let n = 0; for (const d of S.days.values()) if (d.date <= t && d.outfitId === id) n++; return n; }
@@ -760,8 +761,8 @@ function renderCloset() {
   const unsorted = pool.filter(i => !known.has(i.cat));
   let html = storageBanner();
   if (!S.items.length) {
-    html += `<div class="empty"><div class="big">Your closet starts here</div>Tap <b>+</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}<br><br><button class="btn primary" id="emptyAdd">Add your first pieces</button></div>`;
-    $('#main').innerHTML = html; wireClosetHeader(); $('#emptyAdd').onclick = addItemsSheet; return;
+    html += `<div class="empty"><div class="big">Your closet starts here</div>Tap <b>+</b> to photograph clothes or pick lots of photos at once. You'll sort each one into a section as you go.${AI.ready() ? '<br><br>✨ AI will guess what each piece is for you.' : ''}<br><br><button class="btn primary" id="emptyAdd">Add your first pieces</button><br><br><button class="linkbtn" id="emptyIx">Coming from Indyx? Import your closet</button></div>`;
+    $('#main').innerHTML = html; wireClosetHeader(); $('#emptyAdd').onclick = addItemsSheet; $('#emptyIx').onclick = openIndyxImport; return;
   }
   if (S.closetCat === 'favs' && !favs.length) S.closetCat = 'all';
   const tabs = [['all', 'All', pool.length], ...(favs.length ? [['favs', '♥ Favorites', favs.length]] : []), ...S.cats.filter(c => counts.get(c.id)).map(c => [c.id, c.name, counts.get(c.id)]), ...(unsorted.length ? [['unsorted', 'Unsorted', unsorted.length]] : []), ...(archived.length ? [['archived', 'Archived', archived.length]] : [])];
@@ -1054,7 +1055,7 @@ function openItemSheet(id) {
       <h2 class="pdp-name">${esc(it.name || catName(it.cat))}</h2>
       <div class="pdp-sub">${esc(sub)}${it.status && it.status !== 'active' ? ` · <b>${esc(status)}</b>` : ''}</div>
     </div>
-    <div class="pdp-stats"><div><b>${w ? w.n : 0}</b><span>times worn</span></div><div><b>${w ? fmtDate(w.last, { month: 'short', day: 'numeric' }) : '—'}</b><span>last worn</span></div><div><b>${cpw}</b><span>${it.price ? 'per wear' : 'cost per wear'}</span></div></div>
+    <div class="pdp-stats"><div><b>${w ? w.n : 0}</b><span>times worn</span></div><div><b>${w && w.last ? fmtDate(w.last, { month: 'short', day: 'numeric' }) : '—'}</b><span>last worn</span></div><div><b>${cpw}</b><span>${it.price ? 'per wear' : 'cost per wear'}</span></div></div>
     ${pairs.length ? `<section class="shelf"><div class="shelf-h"><h2>Complete the look</h2><span class="small muted">tap to style together</span></div><div class="shelf-row">${pairs.map(x => itemCard(x, wm, false, false)).join('')}</div></section>` : ''}
     ${inOutfits.length ? `<section class="shelf"><div class="shelf-h"><h2>In your outfits</h2><span class="small muted">${inOutfits.length}</span></div><div class="shelf-row">${inOutfits.map(o => { const v = coverSelfie(o.id); return `<button class="ocard mini-o" data-o="${o.id}"><div class="th ${v ? 'me' : ''}"><img data-img="${v ? v.imgId : o.thumbId}" alt=""></div><div class="meta">${esc(o.name || 'Outfit')}</div></button>`; }).join('')}</div></section>` : ''}
     ${AI.ready() ? '<button class="btn block" id="iAsk" style="margin:4px 0 14px">✨ Ask the stylist how to wear it</button>' : ''}
@@ -1578,6 +1579,7 @@ async function renderSettings() {
   <div class="setgroup"><h2>Your data</h2>
     <div class="stats" style="margin-top:0"><div class="stat"><b>${S.items.length}</b><span>pieces</span></div><div class="stat"><b>${S.outfits.length}</b><span>outfits</span></div><div class="stat"><b>${S.days.size}</b><span>days logged</span></div></div>
     <p class="small muted" id="storeInfo">Everything is stored privately on this phone.</p>
+    <button class="btn block" id="ixBtn" style="margin-bottom:10px">Import from Indyx</button>
     <button class="btn block" id="persistBtn" style="margin-bottom:10px">Ask iPhone to keep the data safe</button>
     <div class="row"><button class="btn" id="expBtn" style="flex:1">Save a backup</button><button class="btn" id="impBtn" style="flex:1">Restore backup</button></div>
     <p class="small muted">Backups are a single file you can keep in iCloud Drive. Save one now and then, and before switching phones. The AI key isn’t included.</p></div>
@@ -1647,6 +1649,7 @@ async function renderSettings() {
     });
   });
   $('#catAdd').onclick = () => nameSheet('New section', '', async v => { S.cats.push({ id: uid(), name: v }); await saveCats(); render(); });
+  $('#ixBtn').onclick = openIndyxImport;
   $('#expBtn').onclick = exportBackup;
   $('#impBtn').onclick = importBackup;
   const pb = $('#persistBtn');
@@ -2005,6 +2008,115 @@ async function createOutfitFromIds(name, ids) {
   await renderOutfitThumb(o); await saveOutfit(o); return o;
 }
 
+/* ============ import from an Indyx Open Closet link ============ */
+const INDYX_API = 'https://indyx-server-3tg67jmjeq-uc.a.run.app/users/v2/openCloset';
+const INDYX_PARENT = { '07cb73df-a935-53ca-96f1-172da68877ba': 'Tops', '893619cd-f26b-5727-bba9-da6bfa80bf2e': 'Pants & Jeans', 'c8953195-6429-5af7-90fd-0549e46161bf': 'Outerwear' };
+const INDYX_SUB = {
+  'b9d58739-3849-5f86-843c-b51eb4a5a975': 'Tops', '9dc4af95-988d-5be7-9c07-552d30ceff9f': 'Tops', '9b4a887c-e686-5d18-ae54-2cd3b2978418': 'Tops',
+  'c52ab9ff-690b-5096-9b71-2340db59775e': 'Sweaters', 'db55d635-3700-52bb-a409-0e846013e895': 'Sweaters', 'd20fc5a4-b2dd-51cb-9109-543ae2501426': 'Sweaters',
+  '71151543-fa4c-5d04-bbeb-47afc7b73c23': 'Pants & Jeans', '51d73c1b-57dd-5898-bcc6-fb3d430f387d': 'Skirts',
+  '6336da42-8524-52ec-8160-4c7312549972': 'Blazers', '9a389241-4f72-5f8d-9aea-90ce4b305f28': 'Outerwear', 'd795f11c-90d9-5607-9445-c6454a92ffdd': 'Outerwear'
+};
+const SECTION_RULES = [
+  ['Dresses', /\b(dress|jumpsuit|romper|gown)/], ['Skirts', /\bskirt/], ['Shorts', /\bshorts\b/],
+  ['Pants & Jeans', /\b(pants|jeans|trousers|leggings|chinos|joggers|culottes)\b/],
+  ['Shoes', /\b(shoes?|boots?|booties|sneakers?|heels?|sandals?|flats|loafers?|mules?|pumps?|clogs?|slippers?)\b/],
+  ['Bags', /\b(bag|purse|tote|clutch|backpack|crossbody)\b/],
+  ['Jewelry', /\b(necklace|earrings?|bracelet|ring|watch|pendant|brooch)\b/],
+  ['Accessories', /\b(hat|cap|beanie|belt|scarf|sunglasses|gloves|headband|hair clip)\b/],
+  ['Blazers', /\bblazer/], ['Outerwear', /\b(coat|trench|jacket|parka|puffer|anorak|shacket|poncho|cape)\b/],
+  ['Sweaters', /\b(sweater|cardigan|sweatshirt|hoodie|pullover|jumper)\b/],
+  ['Tops', /\b(tank|cami|camisole|tee|t-shirt|shirt|blouse|top|turtleneck|bodysuit|vest|polo|henley|tunic)\b/],
+  ['Sweaters', /\bknit/]
+];
+const SECTION_MATCH = { 'Tops': /^tops?$|shirt|blouse/i, 'Sweaters': /sweater|knit/i, 'Blazers': /blazer/i, 'Outerwear': /outer|coat|jacket/i, 'Pants & Jeans': /pant|jean|trouser|bottom/i, 'Skirts': /skirt/i, 'Shorts': /short/i, 'Dresses': /dress/i, 'Shoes': /shoe|footwear/i, 'Bags': /bag|purse/i, 'Accessories': /accessor/i, 'Jewelry': /jewel/i };
+function indyxUser(s) { s = (s || '').trim(); const m = s.match(/myindyx\.com\/(?:user\/)?([^/?#\s]+)/i); return (m ? m[1] : s).replace(/^@/, ''); }
+async function sectionFor(desc, sub, parent) {
+  const d = (desc || '').toLowerCase();
+  const want = (SECTION_RULES.find(([, re]) => re.test(d)) || [])[0] || INDYX_SUB[sub] || INDYX_PARENT[parent] || 'Accessories';
+  let c = S.cats.find(c => c.name.toLowerCase() === want.toLowerCase()) || S.cats.find(c => SECTION_MATCH[want].test(c.name));
+  if (!c) { c = { id: uid(), name: want }; S.cats.push(c); await saveCats(); }
+  return c.id;
+}
+const isoDay = v => { if (!v) return ''; const d = new Date(typeof v === 'number' || /^\d+$/.test(v) ? +v : v); return isNaN(d) ? '' : ymd(d); };
+async function fetchIndyx(user) {
+  const r = await fetch(INDYX_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: user, useCollections: true }) });
+  if (!r.ok) throw new Error(`Indyx didn't answer (${r.status}). Check the link and try again.`);
+  const d = await r.json();
+  if (!d || !Array.isArray(d.items)) throw new Error('Couldn’t find that closet. Make sure Open Closet is turned on in Indyx.');
+  return d;
+}
+async function indyxImage(url) {
+  for (const u of [url.replace(/pic\.w_\d+\.png$/, 'pic.png'), url]) {
+    try { const r = await fetch(u); if (!r.ok) continue; const c = await blobToCanvas(await r.blob(), 1200); return await saveImage(await finalBlob(c)); } catch (e) { }
+  }
+  return null;
+}
+function indyxBoard(lay, map) {
+  const W = 640, H = 800, cw = lay.wIdth || lay.width || 400, ch = lay.height || 600;
+  const s = Math.min(W / cw, H / ch), ox = (W - cw * s) / 2, oy = (H - ch * s) / 2;
+  return (lay.pics || []).filter(p => map.has(p.itemId)).map(p => {
+    const w = p.size?.width || 150, h = p.size?.height || 180, a = +p.angle || 0;
+    return { itemId: map.get(p.itemId), x: ((p.position?.dx || 0) + w / 2) * s / W + ox / W, y: ((p.position?.dy || 0) + h / 2) * s / H + oy / H, w: w * s / W, rot: Math.abs(a) <= 6.3 ? a * 180 / Math.PI : a };
+  });
+}
+function openIndyxImport() {
+  const api = openSheet(`<h3>Import from Indyx</h3>
+    <p class="small muted" style="margin-top:0">Brings over the pieces and outfits on your public Indyx closet, with photos, brands, sizes and colors. Anything you've already imported is skipped, so you can run it again later to pick up new pieces.</p>
+    <label class="field"><span>Your Indyx closet link or username</span><input id="ixUser" autocapitalize="off" autocorrect="off" placeholder="opencloset.myindyx.com/user/…" value="${esc(S.indyxUser || '')}"></label>
+    <p class="small muted">In Indyx, open your profile and share your Open Closet to get the link.</p>
+    <div id="ixOut"></div>
+    <button class="btn primary block" id="ixGo">Import my closet</button>`, {
+    onMount(api) {
+      const el = api.el;
+      $('#ixGo', el).onclick = async () => {
+        const user = indyxUser($('#ixUser', el).value); if (!user) return toast('Paste your Indyx link first');
+        const btn = $('#ixGo', el), out = $('#ixOut', el); btn.disabled = true;
+        const say = h => out.innerHTML = `<div class="aibar">${h}</div>`;
+        try {
+          say('<span class="spin"></span> Finding your closet…');
+          const d = await fetchIndyx(user);
+          S.indyxUser = user; savePrefs();
+          const have = new Map(S.items.filter(i => i.indyxId).map(i => [i.indyxId, i.id]));
+          const todo = d.items.filter(x => !have.has(x.id) && !x.wishlist && !x.sold);
+          let done = 0, failed = 0;
+          const work = async x => {
+            const imgId = x.thumbnailImageURL || x.itemCutoutURL || x.imageURL ? await indyxImage(x.itemCutoutURL || x.thumbnailImageURL || x.imageURL) : null;
+            if (!imgId) { failed++; return; }
+            const it = {
+              id: uid(), indyxId: x.id, imgId, photos: [imgId], cat: await sectionFor(x.descrShort || x.itemNameOptional, x.subCategoryId, x.categoryId),
+              name: cap((x.itemNameOptional || x.descrShort || '').trim()), brand: (x.brand || '').trim(), color: (x.colorTextInput || x.colorCoalesced || '').trim(),
+              size: (x.size || '').trim(), price: +x.priceClientPaid || '', store: (x.purchaseLocation || '').trim(), purchased: isoDay(x.datePurchased),
+              notes: (x.specialNote || '').trim(), season: (x.seasonsStr || '').split(/[,;|]/).map(s => { s = cap(s.trim().toLowerCase()); return s === 'Autumn' ? 'Fall' : s; }).filter(s => ['Spring', 'Summer', 'Fall', 'Winter'].includes(s)),
+              fav: !!x.favoriteItem, status: x.archive ? 'archived' : 'active', wornBefore: +x.timesWorn || 0, created: x.createdAt || Date.now()
+            };
+            await saveItem(it); have.set(x.id, it.id); done++;
+            say(`<span class="spin"></span> Bringing over your pieces… <b>${done}</b> of ${todo.length}`);
+          };
+          const queue = [...todo]; await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await work(queue.shift()); }));
+          // outfits: rebuild each board from Indyx's own layout
+          const haveO = new Set(S.outfits.map(o => o.indyxId).filter(Boolean));
+          const outs = (d.outfits || []).filter(o => !haveO.has(o.id) && !o.deletedByUser && !o.archive);
+          let oDone = 0;
+          for (const [i, x] of outs.entries()) {
+            let items = [];
+            try { items = indyxBoard(JSON.parse(x.layoutSerialized || '{}'), have); } catch (e) { }
+            if (!items.length) continue;
+            say(`<span class="spin"></span> Rebuilding your outfits… <b>${i + 1}</b> of ${outs.length}`);
+            const o = { id: uid(), indyxId: x.id, name: (x.name || x.title || '').trim() || `Outfit ${S.outfits.length + 1}`, items, manual: true, bg: '#ffffff', created: x.createdAt || Date.now(), thumbId: null, rating: x.favorite ? 1 : undefined };
+            await renderOutfitThumb(o); await saveOutfit(o); oDone++;
+          }
+          S.items.sort((a, b) => b.created - a.created); S.outfits.sort((a, b) => (b.created || 0) - (a.created || 0));
+          const skipped = d.items.length - todo.length;
+          say(`<b>Done.</b> Imported ${done} piece${done === 1 ? '' : 's'} and ${oDone} outfit${oDone === 1 ? '' : 's'}.${skipped ? ` ${skipped} already here.` : ''}${failed ? ` ${failed} photo${failed === 1 ? '' : 's'} couldn't be downloaded; run it again to retry those.` : ''}`);
+          btn.textContent = 'See my closet'; btn.disabled = false;
+          btn.onclick = () => { api.close(); S.closetCat = 'all'; go('closet'); };
+        } catch (e) { say(`<span style="color:var(--danger)">${esc(e.message || e)}</span>`); btn.disabled = false; }
+      };
+    }, onClose: () => render()
+  });
+}
+
 /* ============ MORE ============ */
 /* ---------- collections ---------- */
 async function saveCollection(c) { const i = S.collections.findIndex(x => x.id === c.id); if (i >= 0) S.collections[i] = c; else S.collections.unshift(c); await Store.put('collections', c); }
@@ -2110,7 +2222,7 @@ function renderInsights() {
   const totalWears = [...wm.values()].reduce((s, w) => s + w.n, 0);
   const never = pool.filter(i => !wm.get(i.id));
   const d90 = ymd(new Date(Date.now() - 90 * 864e5));
-  const stale = pool.filter(i => wm.get(i.id) && wm.get(i.id).last < d90);
+  const stale = pool.filter(i => wm.get(i.id) && wm.get(i.id).last && wm.get(i.id).last < d90);
   const isVintage = i => /^(Before 1960|19[6-9]0s|2000s)$/.test(i.decade || '');
   const vint = pool.filter(isVintage), withDecade = pool.filter(i => i.decade);
   const grid = (list, badge) => `<div class="grid">${list.map(i => `<button class="card" data-ii="${i.id}"><img data-img="${i.imgId}" alt="">${badge ? `<span class="badge">${badge(i)}</span>` : ''}</button>`).join('')}</div>`;
