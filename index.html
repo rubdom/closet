@@ -1582,7 +1582,7 @@ async function renderSettings() {
     <label class="toggle"><input type="checkbox" id="aiAuto" ${ai.autoTag !== false ? 'checked' : ''}> Guess details automatically when adding clothes</label>
     <label class="toggle"><input type="checkbox" id="aiWx" ${ai.weather ? 'checked' : ''}> Let the stylist check the local weather</label>
     <label class="field" style="margin-top:10px"><span>Tell the stylist about your style</span><textarea id="aiNotes" placeholder="e.g. Loves neutrals and gold jewelry. Prefers flats. Works in an office 3 days a week. Avoids anything too tight at the waist.">${esc(ai.styleNotes || '')}</textarea></label>
-    ${AI.ready() && untagged ? `<button class="btn block" id="aiTagAll">✨ Tag ${untagged} piece${untagged > 1 ? 's' : ''} that AI hasn’t looked at</button><p class="small muted" id="tagProg"></p>` : ''}
+    ${AI.ready() && untagged ? `<button class="btn block" id="aiTagAll">✨ Tag ${untagged} piece${untagged > 1 ? 's' : ''} that AI hasn’t looked at</button><p class="small muted" id="tagProg">${S.items.some(i => i.indyxId && !i.aiTagged) ? 'For pieces imported from Indyx, this also fixes their names and sections. Brands, sizes and colors stay as you had them.' : ''}</p>` : ''}
     ${ai.key ? '<button class="linkbtn" id="aiForget" style="color:var(--danger);margin-top:6px">Remove key from this phone</button>' : ''}
   </div>
   ${tryOnSettingsHTML()}
@@ -1635,6 +1635,11 @@ async function renderSettings() {
       try {
         const g = await AI.tagItem(await itemCanvases(it));
         for (const k of ['name', 'brand', 'color', 'era', 'material', 'formality']) if (!it[k] && g[k]) it[k] = String(g[k]);
+        if (it.indyxId) { // Indyx's own descriptions can be wrong (a sweater called a bathrobe): trust the AI's name and section, keep her brand/size/color
+          if (g.name) it.name = String(g.name);
+          const sec = S.cats.find(c => c.name.toLowerCase() === String(g.section || '').toLowerCase()); if (sec) it.cat = sec.id;
+          if (!it.decade && g.decade) it.decade = String(g.decade); if (!it.care && g.care) it.care = String(g.care);
+        }
         if (!(it.season || []).length && Array.isArray(g.season)) it.season = g.season.map(s => String(s)[0].toUpperCase() + String(s).slice(1).toLowerCase());
         if (g.tags) it.tags = g.tags;
         it.aiTagged = true; await saveItem(it); done++;
