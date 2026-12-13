@@ -421,6 +421,7 @@ details.acc[open]{padding-bottom:16px}
 .thumb{border-radius:8px}
 .dcard,.vsec,.colcard,.opt,.tagbox,.stock{border-radius:14px}
 .mk-tools{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+.styling-f{margin:8px 0 2px}.styling-f input{font-size:14px}
 </style>
 </head>
 <body>
@@ -1180,6 +1181,7 @@ function renderOutfitPage(id) {
     ${slides.length > 1 ? `<div class="dots">${slides.map((s, i) => `<span class="${i === (P.slide || 0) ? 'on' : ''}"></span>`).join('')}</div>` : ''}
     ${P.err ? `<div class="aibar" style="color:var(--danger)">${esc(P.err)}</div>` : ''}
     <input id="opName" class="nameinput" value="${esc(o.name || '')}" placeholder="Name this outfit" style="width:100%;margin-top:6px">
+    <label class="field styling-f"><span>How to wear it</span><input id="opStyle" value="${esc(o.styling || '')}" placeholder="e.g. tuck the shirt in, cuff the jeans, sleeves rolled"></label>
     <p class="small muted" style="margin:4px 0 8px">${days.length ? days.map(d => (d.date > t ? 'Planned ' : 'Worn ') + fmtDate(d.date, { month: 'short', day: 'numeric' })).join(' · ') : 'Not worn yet'}</p>
     ${rateHTML(o.rating || 0)}
     <button class="btn primary block" id="opTry" ${P.busy ? 'disabled' : ''}>✨ ${selfies.length ? 'New virtual selfie' : 'See it on me'}</button>
@@ -1192,6 +1194,7 @@ function renderOutfitPage(id) {
   const hero = $('#opHero');
   requestAnimationFrame(() => { hero.scrollLeft = (P.slide || 0) * hero.clientWidth; });
   hero.addEventListener('scroll', () => { const i = Math.round(hero.scrollLeft / hero.clientWidth); if (i !== P.slide) { P.slide = i; $$('.dots span').forEach((d, k) => d.classList.toggle('on', k === i)); } }, { passive: true });
+  $('#opStyle').onchange = async e => { o.styling = e.target.value.trim(); await saveOutfit(o); toast(o.styling ? 'Your next virtual selfie will show it this way' : 'Saved'); };
   $('#opName').onchange = async e => { o.name = e.target.value.trim() || o.name; await saveOutfit(o); toast('Renamed'); };
   wireRate($('#main'), () => o.rating || 0, async r => { o.rating = r; await saveOutfit(o); for (const v of selfies) { v.rating = r; await Store.put('tryons', v); } });
   $('#opTry').onclick = () => generateForOutfit(id);
@@ -1239,9 +1242,9 @@ async function generateForOutfit(id, { date = null } = {}) {
     const person = canvasToB64(await blobToCanvas(new Blob([rec.buf], { type: rec.type }), 1536), 1536);
     const sent = [];
     for (const it of items) { const r2 = await Store.get('images', it.imgId); sent.push(Object.assign({}, it, { _b64: canvasToB64(await blobToCanvas(new Blob([r2.buf], { type: r2.type }), 768), 768) })); }
-    const blob = await TryOn.generate(person, sent);
+    const blob = await TryOn.generate(person, sent, o.styling || '');
     const imgId = await saveImage(blob);
-    const v = { id: uid(), imgId, itemIds: items.map(i => i.id), outfitId: id, meId: S.me[0], created: Date.now(), rating: 0 };
+    const v = { id: uid(), imgId, itemIds: items.map(i => i.id), outfitId: id, styling: o.styling || '', meId: S.me[0], created: Date.now(), rating: 0 };
     await Store.put('tryons', v); S.tryons.unshift(v);
     if (date) { const d = getDay(date); d.virtualId = imgId; d.outfitId = d.outfitId || id; await saveDay(d); }
     P.slide = 0; toast('Your virtual selfie is ready');
@@ -1826,16 +1829,27 @@ async function weatherText() {
   if (!S.ai?.weather || !navigator.geolocation) return '';
   try {
     const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(p => res(p.coords), rej, { timeout: 8000, maximumAge: 3 * 3600e3 }));
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.latitude.toFixed(2)}&longitude=${pos.longitude.toFixed(2)}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&timezone=auto&forecast_days=7`);
-    const d = (await r.json()).daily;
-    return d.time.map((t, i) => `${t}: high ${Math.round(d.temperature_2m_max[i])}°F, low ${Math.round(d.temperature_2m_min[i])}°F, ${d.precipitation_probability_max[i] ?? 0}% chance of rain, ${WMO(d.weather_code[i])}`).join('\n');
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.latitude.toFixed(2)}&longitude=${pos.longitude.toFixed(2)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,weather_code&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7`);
+    const j = await r.json(), d = j.daily, c = j.current;
+    const now = c ? `RIGHT NOW: ${Math.round(c.temperature_2m)}°F, feels like ${Math.round(c.apparent_temperature)}°F, ${WMO(c.weather_code)}, wind ${Math.round(c.wind_speed_10m)} mph\n` : '';
+    return now + d.time.map((t, i) => `${t}: high ${Math.round(d.temperature_2m_max[i])}°F (feels ${Math.round(d.apparent_temperature_max[i])}°F), low ${Math.round(d.temperature_2m_min[i])}°F (feels ${Math.round(d.apparent_temperature_min[i])}°F), ${d.precipitation_probability_max[i] ?? 0}% chance of rain, ${WMO(d.weather_code[i])}`).join('\n');
   } catch (e) { return ''; }
+}
+/* How warm a piece is, so the stylist doesn't put a parka on a 65° day. */
+function warmthOf(it) {
+  const n = [catName(it.cat), it.name, it.material, ...(it.tags || [])].join(' ').toLowerCase(), s = slotFor(it);
+  if (/\b(puffer|parka|down|shearling|sherpa|fur|quilted|insulated|wool coat|peacoat|pea coat|overcoat|ski|fleece-lined|heavy)\b/.test(n)) return 'warmth: HEAVY (cold weather only, under about 45°F)';
+  if (/\b(blazer|vest|cardigan)\b/.test(n) && !/\b(chunky|cable)\b/.test(n)) return 'warmth: LIGHT LAYER';
+  if (/\b(coat|trench|waxed|leather jacket|suede jacket|cable knit|chunky|wool|cashmere|turtleneck sweater|hoodie|sweatshirt|flannel|corduroy|fleece|boots?)\b/.test(n)) return 'warmth: MEDIUM-WARM';
+  if (/\b(linen|tank|cami|sleeveless|short sleeve|tee|t-shirt|shorts|sandals?|silk|chiffon|seersucker|mesh|crop)\b/.test(n)) return 'warmth: LIGHT (warm weather)';
+  if (s === 'outer') return 'warmth: LIGHT LAYER (blazer, denim or light jacket weight)';
+  return '';
 }
 function closetContext(focusIds = []) {
   const wm = wearsMap(), t = todayStr();
   const lines = S.items.filter(i => i.status !== 'archived').map(it => {
     const w = wm.get(it.id), st = it.status && it.status !== 'active' ? `UNAVAILABLE (${(STATUSES.find(s => s[0] === it.status) || [, it.status])[1]})` : '';
-    return [refOf(it.id), catName(it.cat), it.name || '(no name)', it.color, it.brand, it.era, it.decade && 'made ' + it.decade, it.purchased && 'bought ' + it.purchased.slice(0, 7), it.material, it.formality, (it.season || []).join('/'), (it.tags || []).join(', '), w ? `worn ${w.n}x, last ${w.last}` : 'never worn', st].filter(Boolean).join(' | ');
+    return [refOf(it.id), catName(it.cat), it.name || '(no name)', it.color, it.brand, it.era, it.decade && 'made ' + it.decade, it.purchased && 'bought ' + it.purchased.slice(0, 7), it.material, it.formality, (it.season || []).join('/'), (it.tags || []).join(', '), warmthOf(it), w ? `worn ${w.n}x${w.last ? ', last ' + w.last : ''}` : 'never worn', st].filter(Boolean).join(' | ');
   });
   const outfits = S.outfits.slice(0, 50).map(o => `${orefOf(o.id)} "${o.name}": ${o.items.map(x => itemById(x.itemId)).filter(Boolean).map(i => refOf(i.id)).join(', ')}`);
   const since = ymd(new Date(Date.now() - 21 * 864e5));
@@ -1845,7 +1859,7 @@ function closetContext(focusIds = []) {
   const liked = rated(1), disliked = rated(-1);
   return `TODAY: ${fmtDate(t, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (${t})
 ${S.ai?.styleNotes ? `\nTHEIR STYLE NOTES (in their own words):\n${S.ai.styleNotes}\n` : ''}
-CLOSET (code | section | name | color | brand | era | decade made | when bought | material | dress code | seasons | style words | wear history | availability):
+CLOSET (code | section | name | color | brand | era | decade made | when bought | material | dress code | seasons | style words | warmth | wear history | availability). Names were written by people or other apps and can be wrong; trust the section, material and warmth too:
 ${lines.join('\n') || '(empty)'}
 
 SAVED OUTFITS:
@@ -1860,7 +1874,9 @@ const STYLIST_SYSTEM = `You are a warm, sharp personal stylist built into a priv
 Rules:
 - Only use pieces from their CLOSET list, referenced by their codes (like i3k9xq). Never invent pieces.
 - Skip pieces marked UNAVAILABLE unless they ask for them.
-- Think about weather, the occasion, season, dress code, color harmony, proportion and texture. When it makes sense, bring back pieces they haven't worn in a while, and avoid repeating what they wore in the last few days.
+- DRESS FOR THE ACTUAL TEMPERATURE, not the month. Use the "feels like" temperature for when they'll be out (if they don't say, use the daytime high). Roughly: 75°F+ no layer, breathable fabrics; 65-74°F a light layer at most (optional cardigan, blazer or denim jacket); 55-64°F a light jacket, blazer, trench or sweater; 45-54°F a warmer jacket or coat-weight layer; under 45°F a heavy coat. Only suggest a piece marked HEAVY when it's under about 45°F, rainy-and-cold or they ask for it. If it's mild, say so and keep layers light.
+- If you have no forecast, do NOT assume it's cold because of the season: ask what the weather's like, or suggest a look with a layer that's easy to take off.
+- Think about the occasion, dress code, color harmony, proportion and texture. When it makes sense, bring back pieces they haven't worn in a while, and avoid repeating what they wore in the last few days.
 - Each suggested outfit should be a complete look: a top and bottom or a dress, plus shoes, a layer, a bag or accessories when they have them.
 - Be warm, upbeat and generous with genuine, specific compliments: on the pieces, the colors and how they work together, and, when you can see them in a photo, on how they look ("that hat is so cute on you", "this color is gorgeous on you"). Help them feel great about getting dressed.
 - When something could work better, say it kindly and constructively: lead with what's working, frame changes as ways to make a good look even better ("swap the sneakers for your loafers and this goes from cute to polished"), and always give a specific fix from their closet. Never criticize their body or looks.
@@ -1869,8 +1885,9 @@ Rules:
 - If a missing piece would really complete a look, mention it in prose as an idea, never in the JSON.
 - Whenever you suggest outfits, end your reply with a JSON code block exactly like:
 \`\`\`json
-{"outfits":[{"name":"Short catchy name","items":["i3k9xq","i8a2bc"],"why":"One sentence on why it works."}]}
+{"outfits":[{"name":"Short catchy name","items":["i3k9xq","i8a2bc"],"why":"One sentence on why it works.","styling":"How to wear it, if anything specific: e.g. front-tuck the shirt, cuff the jeans twice, roll the sleeves to the elbow, wear the cardigan open, belt the coat. Empty string if nothing special."}]}
 \`\`\`
+Put every styling tip you mention for an outfit (tucks, cuffs, rolled sleeves, open or buttoned layers, how a scarf or belt is worn) in its "styling" too, because that's what the virtual selfie uses to show it.
 Give 1-3 outfits unless they ask for more (a trip can have one per day). If they're only chatting or asking a question, you can skip the JSON.`;
 
 /* ============ STYLIST ============ */
@@ -1894,9 +1911,14 @@ function renderStylist() {
   const quick = ['What should I wear today?', 'Date night', 'Work meeting', 'Weekend brunch', 'Something I haven’t worn lately', 'Pack for a 4-day trip'];
   main.innerHTML = storageBanner() + `<div class="chat" id="chat">${S.chat.length ? S.chat.map(msgHTML).join('') : `<div class="empty" style="padding:30px 10px 10px"><div class="big">What’s the occasion?</div>Ask anything: an event, the weather, a piece to build around. It knows your whole closet and what you’ve worn lately.</div>`}${stylistBusy ? '<div class="bubble ai typing"><span></span><span></span><span></span></div>' : ''}</div>
     ${S.chat.length ? '' : `<div class="chips" style="flex-wrap:wrap;overflow:visible;margin:4px 0 0;padding:0">${quick.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+    ${S.ai?.weather ? '' : `<button class="linkbtn" id="wxOn" style="display:block;margin:10px auto 0">📍 Let the stylist check your local weather</button>`}
     <div class="composer"><textarea id="chatIn" rows="1" placeholder="Ask your stylist…"></textarea><button class="send" id="chatSend" aria-label="Send">↑</button></div>`;
   main.classList.add('withcomposer');
   $('#newChat') && ($('#newChat').onclick = async () => { S.chat = []; await saveChat(); render(); });
+  $('#wxOn') && ($('#wxOn').onclick = () => {
+    if (!navigator.geolocation) return toast('Location isn’t available on this device');
+    navigator.geolocation.getCurrentPosition(async () => { S.ai = Object.assign({}, S.ai, { weather: true }); await saveAI(); toast('Weather on'); render(); }, () => toast('Location is blocked. Allow it in Settings → Safari (or the app) → Location.'), { timeout: 10000 });
+  });
   $$('[data-q]').forEach(b => b.onclick = () => sendStylist(b.dataset.q));
   const ta = $('#chatIn');
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };
@@ -1914,16 +1936,21 @@ function msgHTML(m, i) {
     if (!items.length) return '';
     return `<div class="sugg"><div class="sugg-h"><b>${esc(o.name)}</b>${o.savedId && outfitById(o.savedId) ? '<span class="muted small">Saved ✓</span>' : ''}</div>
       <div class="sugg-items">${items.map(it => `<button class="thumb" data-si="${it.id}"><img data-img="${it.imgId}" alt=""></button>`).join('')}</div>
-      ${o.why ? `<p class="small muted" style="margin:6px 0 8px">${esc(o.why)}</p>` : ''}
+      ${o.why ? `<p class="small muted" style="margin:6px 0 8px">${esc(o.why)}</p>` : ''}${o.styling ? `<p class="small" style="margin:-2px 0 8px"><b>How to wear it:</b> ${esc(o.styling)}</p>` : ''}
       <div class="row"><button class="hbtn" data-sopen="${i}:${k}">Edit</button><button class="hbtn" data-ssave="${i}:${k}">${o.savedId && outfitById(o.savedId) ? 'Saved' : 'Save'}</button><button class="hbtn" data-stry="${i}:${k}">✨ On me</button><button class="hbtn on" data-swear="${i}:${k}">Wear it</button></div></div>`;
   }).join('');
 }
 function wireChat() {
   const get = v => { const [i, k] = v.split(':').map(Number); return S.chat[i].outfits[k]; };
   $$('[data-si]').forEach(b => b.onclick = () => openItemSheet(b.dataset.si));
-  $$('[data-stry]').forEach(b => b.onclick = () => { const o = get(b.dataset.stry); openTryOn({ itemIds: o.itemIds.filter(itemById), outfitId: o.savedId && outfitById(o.savedId) ? o.savedId : null, title: o.name }); });
-  $$('[data-sopen]').forEach(b => b.onclick = () => { const o = get(b.dataset.sopen); openMaker({ startWith: o.itemIds.filter(itemById), layout: true, name: o.name, onSaved: async saved => { o.savedId = saved.id; await saveChat(); render(); } }); });
-  const ensureSaved = async o => { if (o.savedId && outfitById(o.savedId)) return outfitById(o.savedId); const saved = await createOutfitFromIds(o.name, o.itemIds); o.savedId = saved.id; await saveChat(); return saved; };
+  $$('[data-stry]').forEach(b => b.onclick = async () => { const o = get(b.dataset.stry); if (o.itemIds.filter(itemById).length > 1) { const saved = await ensureSaved(o); openTryOn({ outfitId: saved.id }); } else openTryOn({ itemIds: o.itemIds.filter(itemById), title: o.name }); });
+  $$('[data-sopen]').forEach(b => b.onclick = () => { const o = get(b.dataset.sopen); openMaker({ startWith: o.itemIds.filter(itemById), layout: true, name: o.name, onSaved: async saved => { o.savedId = saved.id; if (o.styling && !saved.styling) { saved.styling = o.styling; await saveOutfit(saved); } await saveChat(); render(); } }); });
+  const ensureSaved = async o => {
+    let saved = o.savedId && outfitById(o.savedId);
+    if (!saved) { saved = await createOutfitFromIds(o.name, o.itemIds); o.savedId = saved.id; await saveChat(); }
+    if (o.styling && !saved.styling) { saved.styling = o.styling; await saveOutfit(saved); }
+    return saved;
+  };
   $$('[data-ssave]').forEach(b => b.onclick = async () => { b.disabled = true; await ensureSaved(get(b.dataset.ssave)); toast('Saved to Outfits'); render(); });
   $$('[data-swear]').forEach(b => b.onclick = () => {
     const o = get(b.dataset.swear);
@@ -1943,7 +1970,7 @@ async function sendStylist(text, focusIds = [], imageIds = []) {
   if (S.tab === 'stylist') render();
   try {
     const weather = await weatherText();
-    const system = STYLIST_SYSTEM + '\n\n' + closetContext(focusIds) + (weather ? `\n\nWEATHER FORECAST WHERE THEY ARE:\n${weather}` : '');
+    const system = STYLIST_SYSTEM + '\n\n' + closetContext(focusIds) + (weather ? `\n\nWEATHER WHERE THEY ARE:\n${weather}` : '\n\nWEATHER: unknown (they haven\'t turned on local weather). Don\'t assume it\'s cold.');
     const hist = S.chat.filter(m => !m.err).slice(-12).map(m => ({ role: m.role, content: [{ type: 'text', text: m.role === 'assistant' ? m.text + ((m.outfits || []).length ? '\n(Suggested: ' + m.outfits.map(o => `${o.name}: ${o.itemIds.map(refOf).join(', ')}`).join('; ') + ')' : '') : m.text }] }));
     while (hist.length && hist[0].role !== 'user') hist.shift();
     // attach the photos for this message (the outfit board, a virtual selfie or a mirror selfie)
@@ -1953,7 +1980,7 @@ async function sendStylist(text, focusIds = [], imageIds = []) {
     const refMap = new Map(S.items.map(i => [refOf(i.id), i.id]));
     let outfits = [], prose = out;
     const m = out.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (m) { prose = out.replace(m[0], '').trim(); try { const j = JSON.parse(m[1]); outfits = (j.outfits || []).map(o => ({ name: String(o.name || 'Outfit idea').slice(0, 60), why: o.why || '', itemIds: (o.items || []).map(r => refMap.get(String(r).trim())).filter(Boolean) })).filter(o => o.itemIds.length); } catch (e) { } }
+    if (m) { prose = out.replace(m[0], '').trim(); try { const j = JSON.parse(m[1]); outfits = (j.outfits || []).map(o => ({ name: String(o.name || 'Outfit idea').slice(0, 60), why: o.why || '', styling: String(o.styling || '').trim(), itemIds: (o.items || []).map(r => refMap.get(String(r).trim())).filter(Boolean) })).filter(o => o.itemIds.length); } catch (e) { } }
     prose = prose.replace(/\(?\b[io][0-9a-z]{5}\b\)?/g, '').replace(/ {2,}/g, ' ').trim();
     S.chat.push({ role: 'assistant', text: prose || 'Here are some ideas:', outfits });
   } catch (e) {
@@ -2459,12 +2486,12 @@ const TryOn = {
     if (provider === 'google') return (j.models || []).filter(m => /image/i.test(m.name) && !/imagen/i.test(m.name) && (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace(/^models\//, '')).sort().reverse();
     return (j.data || []).map(m => m.id).filter(id => /^(gpt-image|chatgpt-image)/.test(id)).sort().reverse();
   },
-  async generate(person, items) {
+  async generate(person, items, styling = '') {
     const c = this.cfg();
     const desc = items.map((it, i) => `Image ${i + 2}: ${[it.name || catName(it.cat), it.color, it.material].filter(Boolean).join(', ')} (${catName(it.cat)})`).join('\n');
     const prompt = `Create a realistic, flattering photo of the person in image 1 wearing the clothing pieces shown in the other images, styled together as one outfit.
 Keep the person exactly the same: same face, hair, skin tone, body shape and proportions, and the same pose. Show them full-length and centered on a clean, plain, softly lit light warm-grey studio backdrop (no room, furniture or mirror), like a fashion e-commerce photo. If they are holding a phone for a mirror selfie, keep it natural. Change only what they are wearing and the background.
-Reproduce each piece faithfully: same color, pattern, fabric, length, neckline and details. Layer naturally (outerwear over tops, tops tucked or untucked as suits the look). Shoes go on the feet, bags carried, jewelry and accessories worn. Do not add clothing that isn't shown; if no bottoms or shoes are given, keep the person's own.
+Reproduce each piece faithfully: same color, pattern, fabric, length, neckline and details. ${styling ? `STYLE IT EXACTLY THIS WAY, and make these details clearly visible: ${styling}. Otherwise layer naturally.` : 'Layer naturally (outerwear over tops, tops tucked or untucked as suits the look).'} Shoes go on the feet, bags carried, jewelry and accessories worn. Do not add clothing that isn't shown; if no bottoms or shoes are given, keep the person's own.
 ${desc}`;
     let r, j;
     try {
